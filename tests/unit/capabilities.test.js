@@ -14,8 +14,8 @@ describe("getCapabilitiesForModel", () => {
       vision: true,
       reasoning: true,
       thinkingFormat: "deepseek",
-      contextWindow: 128000,
-      maxOutput: 64000,
+      contextWindow: 1048576,
+      maxOutput: 393216,
     });
     // the superseded text-only Flash id stays text-only
     expect(getCapabilitiesForModel("opencode-go", "deepseek-v4-flash").vision).toBe(false);

@@ -164,7 +164,7 @@ export const MODEL_CAPABILITIES = {
   // GLM-5.2 has 1M context and maxOutput 131072. An exact entry shadows the *glm-5.2*
   // pattern completely, so it must repeat that pattern's thinkingEffortSupported or
   // reasoning_effort is dropped for GLM-5.2 (supported from 5.2 onward).
-  "glm-5.2":           { reasoning: true, thinkingFormat: "zai", thinkingEffortSupported: true, thinkingCanDisable: false, contextWindow: 1000000, maxOutput: 131072 },
+  "glm-5.2":           { reasoning: true, thinkingFormat: "zai", thinkingEffortSupported: true, thinkingCanDisable: false, contextWindow: 1048576, maxOutput: 131072 },
   // OpenCode serves the same weights under this free id from its OWN inference
   // service, which validates the body strictly: the zai `thinking` object the
   // *glm-5.3* pattern emits is answered
