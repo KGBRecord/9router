@@ -555,6 +555,7 @@ a third party under a provider named "Self-hosted".
 | 📏 **Combo Context Length** ⚙️                                                    | Auto-resolves safe context length per combo (min across tiers) + manual override         | Prevent mid-request failures from mismatched limits |
 | ⏱ **Per-Account 5h Session Cap** ⚙️                                               | Skip a Claude/Codex account once its 5h session usage hits your set % (until reset)      | Keep headroom on shared accounts for their owner  |
 | 🎛 **Per-Provider Token Saver Overrides** ⚙️                                      | Toggle RTK/Headroom/Caveman/Ponytail/Pxpipe on/off per provider (e.g. disable Headroom for Anthropic) | Fix schema errors from compression on sensitive providers |
+| 🔐 **SSO Email Allowlist** ⚙️                                                      | Restrict Google OIDC / SAML dashboard logins to listed emails or `@domain`s (fail-closed) | Only your own accounts can reach the dashboard |
 | 📝 **Request Logging**                                                            | Debug mode with full request/response logs                                               | Troubleshoot issues easily                        |
 | 💾 **Cloud Sync**                                                                 | Sync config across devices                                                               | Same setup everywhere                             |
 | 📊 **Usage Analytics**                                                            | Track tokens, cost, trends over time                                                     | Optimize spending                                 |
@@ -718,6 +719,33 @@ Provider "anthropic" override:
 ```
 
 Stored as `tokenSaverStrategies` in settings — same pattern as `providerStrategies`, so it syncs with Cloud Sync like the rest of your config.
+
+### 🔐 SSO Email Allowlist
+
+> ⚙️ **Personal patch** — local customization, not part of an official 9Router release.
+
+Upstream lets dashboard SSO admit **any account the identity provider accepts**. With Google OIDC that means every Google account on earth could reach your dashboard once the app is published. This patch makes the allowlist mandatory and fail-closed:
+
+- **Where:** Dashboard → Profile → Single Sign-On → **Allowed emails**
+- **Format:** one entry per line (commas also work). `ceo@example.com` matches that exact address; `@example.com` matches any address on that exact domain (subdomains and `example.com.evil.tld` do not match).
+- **Fail-closed:** an empty list denies **every** SSO login. Enabling SSO can never accidentally publish the dashboard.
+- **Enforced twice:** on the OIDC callback and on the SAML ACS endpoint — one setting covers both protocols.
+- **`email_verified` required:** OIDC denies tokens where the provider says the email is unverified.
+- **Rate-limited:** denied attempts feed the same login limiter as a wrong password.
+- **Stored as:** `ssoAllowedEmails` in settings, so it syncs with Cloud Sync.
+
+```
+ssoAllowedEmails = """
+admin@example.com
+@yourcompany.com
+"""
+
+→ admin@example.com          ✅ allowed
+→ anyone@yourcompany.com     ✅ allowed
+→ anyone@yourcompany.co.uk   ❌ denied
+→ ceo@example.com.evil.tld   ❌ denied
+→ (empty list)               ❌ every SSO login denied
+```
 
 ### 📝 Request Logging
 
