@@ -190,6 +190,8 @@ export async function handleChat(request, clientRawRequest = null) {
             body: b,
             models: m,
             routerModel: comboCfg.routerModel,
+            criteria: comboCfg.criteria,
+            instructions: comboCfg.routerInstructions,
             log,
           })
         : null,
@@ -289,6 +291,8 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
               body: b,
               models: m,
               routerModel: comboCfg.routerModel,
+              criteria: comboCfg.criteria,
+              instructions: comboCfg.routerInstructions,
               log,
             })
           : null,

@@ -6,6 +6,7 @@
 
 export const DEFAULT_SYSTEMONE_ROUTER_MODEL = "oc/jev-1.13-free";
 export const DEFAULT_SYSTEMONE_TIMEOUT_MS = 8000;
+export const DEFAULT_ROUTE_INSTRUCTIONS = "Which of these configured models is the most appropriate for this request?";
 export const MAX_STATE_CHARS = 2000;
 export const MAX_STICKY_SESSIONS = 5000;
 export const STICKY_SESSION_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
@@ -77,18 +78,24 @@ function extractTextFromContent(content) {
 
 /**
  * Build choice criteria dictionary for System One from an array of models.
- * Criteria keys are the model names; values are null so System One uses its
- * native knowledge of models without manual descriptions.
+ * Without descriptions the values are null and System One falls back to its
+ * native knowledge of the model names (it knows nothing about cost). A
+ * per-combo `descriptions` map (model ID -> short text) tells it what each
+ * model is for, which is what makes cheap-vs-expensive routing possible.
  *
  * @param {string[]} models - Array of model IDs in the combo
- * @returns {Record<string, null>} Criteria map
+ * @param {Record<string, string>} [descriptions] - Optional model ID -> description
+ * @returns {Record<string, string|null>} Criteria map
  */
-export function buildChoiceCriteria(models) {
+export function buildChoiceCriteria(models, descriptions = null) {
   const criteria = {};
   if (!Array.isArray(models)) return criteria;
+  const hasMap = descriptions && typeof descriptions === "object" && !Array.isArray(descriptions);
   for (const m of models) {
     if (typeof m === "string" && m.trim().length > 0) {
-      criteria[m.trim()] = null;
+      const id = m.trim();
+      const text = hasMap && typeof descriptions[id] === "string" ? descriptions[id].trim() : "";
+      criteria[id] = text || null;
     }
   }
   return criteria;

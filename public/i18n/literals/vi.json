@@ -375,5 +375,10 @@
   "Restart failed": "Khởi động lại thất bại",
   "Install failed": "Cài đặt thất bại",
   "Failed to start proxy": "Khởi động proxy thất bại",
-  "extras status failed": "Lấy trạng thái gói bổ trợ thất bại"
+  "extras status failed": "Lấy trạng thái gói bổ trợ thất bại",
+  "Model descriptions": "Mô tả từng model",
+  "Router instructions": "Chỉ dẫn cho router",
+  "Tell the router what each model is for and what it costs. Without this it only sees the model names, cannot tell cheap from expensive, and its confidence stays too low to pick anything.": "Cho router biết mỗi model dùng vào việc gì và giá ra sao. Không có phần này nó chỉ thấy tên model, không phân biệt được rẻ hay đắt, độ tự tin luôn quá thấp nên không chọn được gì.",
+  "e.g. cheapest; routine tasks like merging a PR or running git commands": "vd: rẻ nhất; việc thường ngày như merge PR, chạy lệnh git",
+  "Default: Which of these configured models is the most appropriate for this request?": "Mặc định: Which of these configured models is the most appropriate for this request?"
 }

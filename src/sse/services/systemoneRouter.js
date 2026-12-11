@@ -5,6 +5,7 @@ import { handleSystemoneCore } from "open-sse/handlers/systemoneCore.js";
 import {
   DEFAULT_SYSTEMONE_ROUTER_MODEL,
   DEFAULT_SYSTEMONE_TIMEOUT_MS,
+  DEFAULT_ROUTE_INSTRUCTIONS,
   extractPromptState,
   buildChoiceCriteria,
   parseSystemOneRouteAnswer,
@@ -22,6 +23,8 @@ import {
  * @param {object} opts.body - Client request body
  * @param {string[]} opts.models - Combo model candidate array
  * @param {string} [opts.routerModel] - System One router model (defaults to oc/jev-1.13-free)
+ * @param {Record<string,string>} [opts.criteria] - Per-model descriptions (model ID -> text) shown to the router
+ * @param {string} [opts.instructions] - Question put to the router (defaults to a generic one)
  * @param {object} [opts.log] - Logger
  * @param {number} [opts.timeoutMs=DEFAULT_SYSTEMONE_TIMEOUT_MS] - Hard ceiling for router evaluation
  * @returns {Promise<{ choice: string, confidence: number|null, probabilities: Record<string, number>|null } | null>}
@@ -30,6 +33,8 @@ export async function resolveSmartChoice({
   body,
   models,
   routerModel = DEFAULT_SYSTEMONE_ROUTER_MODEL,
+  criteria: descriptions = null,
+  instructions = null,
   log,
   timeoutMs = DEFAULT_SYSTEMONE_TIMEOUT_MS,
 }) {
@@ -45,7 +50,7 @@ export async function resolveSmartChoice({
     return null;
   }
 
-  const criteria = buildChoiceCriteria(models);
+  const criteria = buildChoiceCriteria(models, descriptions);
   if (Object.keys(criteria).length === 0) return null;
 
   try {
@@ -69,7 +74,7 @@ export async function resolveSmartChoice({
       questions: {
         route: {
           type: "choice",
-          instructions: "Which of these configured models is the most appropriate for this request?",
+          instructions: (typeof instructions === "string" && instructions.trim()) || DEFAULT_ROUTE_INSTRUCTIONS,
           criteria,
         },
       },

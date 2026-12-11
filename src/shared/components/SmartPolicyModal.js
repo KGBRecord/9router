@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Modal from "./Modal";
 import Button from "./Button";
 import Badge from "./Badge";
+import Input from "./Input";
 import { translate } from "@/i18n/runtime";
 
 const QUICK_THRESHOLDS = [60, 70, 75, 80, 85, 90];
@@ -14,10 +15,15 @@ export default function SmartPolicyModal({
   comboName,
   currentPolicy = "smart",
   currentThreshold = 80,
+  models = [],
+  currentCriteria = null,
+  currentInstructions = "",
   onSave,
 }) {
   const [selectedPolicy, setSelectedPolicy] = useState("smart");
   const [threshold, setThreshold] = useState(80);
+  const [criteria, setCriteria] = useState({});
+  const [instructions, setInstructions] = useState("");
 
   useEffect(() => {
     if (isOpen) {
@@ -28,8 +34,10 @@ export default function SmartPolicyModal({
       setSelectedPolicy(initialPolicy);
       const parsedThresh = Math.round((currentThreshold || 0.8) * (currentThreshold <= 1 ? 100 : 1));
       setThreshold(parsedThresh || 80);
+      setCriteria(currentCriteria && typeof currentCriteria === "object" ? { ...currentCriteria } : {});
+      setInstructions(typeof currentInstructions === "string" ? currentInstructions : "");
     }
-  }, [isOpen, currentPolicy, currentThreshold]);
+  }, [isOpen, currentPolicy, currentThreshold, currentCriteria, currentInstructions]);
 
   const handleSave = () => {
     const finalThreshold = selectedPolicy === "custom"
@@ -38,10 +46,20 @@ export default function SmartPolicyModal({
         ? 0.8
         : 0;
 
+    // Keep only descriptions for current members with real text; the router
+    // treats a missing description as "no hint" for that model.
+    const cleanCriteria = {};
+    for (const model of models) {
+      const text = typeof criteria[model] === "string" ? criteria[model].trim() : "";
+      if (text) cleanCriteria[model] = text;
+    }
+
     onSave({
       smartPolicy: selectedPolicy,
       sessionSticky: selectedPolicy !== "per-turn",
       confidenceThreshold: finalThreshold,
+      criteria: cleanCriteria,
+      routerInstructions: instructions.trim(),
     });
     onClose();
   };
@@ -195,6 +213,44 @@ export default function SmartPolicyModal({
             );
           })}
         </div>
+
+        {/* Per-model descriptions: what System One reads to decide which model fits */}
+        {models.length > 0 && (
+          <div className="flex flex-col gap-2.5 rounded-[14px] border border-border/60 p-3">
+            <div>
+              <p className="text-sm font-medium text-text-main">{translate("Model descriptions")}</p>
+              <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
+                {translate("Tell the router what each model is for and what it costs. Without this it only sees the model names, cannot tell cheap from expensive, and its confidence stays too low to pick anything.")}
+              </p>
+            </div>
+            <div className="flex flex-col gap-2">
+              {models.map((model) => (
+                <div key={model} className="flex flex-col gap-1">
+                  <code className="font-mono text-[11px] text-text-muted">{model}</code>
+                  <Input
+                    aria-label={`${translate("Description")} ${model}`}
+                    placeholder={translate("e.g. cheapest; routine tasks like merging a PR or running git commands")}
+                    value={criteria[model] || ""}
+                    onChange={(e) => setCriteria((prev) => ({ ...prev, [model]: e.target.value }))}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-col gap-1 pt-1">
+              <label htmlFor="smart-router-instructions" className="text-xs font-medium text-text-main">
+                {translate("Router instructions")}
+              </label>
+              <textarea
+                id="smart-router-instructions"
+                rows={3}
+                value={instructions}
+                onChange={(e) => setInstructions(e.target.value)}
+                placeholder={translate("Default: Which of these configured models is the most appropriate for this request?")}
+                className="w-full rounded-lg border border-border/60 bg-surface px-3 py-2 text-xs text-text-main placeholder:text-text-muted/60 focus:outline-none focus:ring-2 focus:ring-primary/30"
+              />
+            </div>
+          </div>
+        )}
 
         {/* Prompt Cache Benefit Callout */}
         <div className="rounded-xl border border-brand-500/20 bg-brand-500/[0.03] p-3 text-xs flex items-start gap-2.5">

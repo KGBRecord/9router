@@ -85,6 +85,22 @@ describe("System One Smart Combo Router", () => {
     });
   });
 
+  describe("buildChoiceCriteria descriptions", () => {
+    it("uses per-model descriptions and keeps null for undescribed or blank ones", () => {
+      const models = ["flash", "pro", "opus"];
+      expect(buildChoiceCriteria(models, { flash: "  cheap, routine tasks ", pro: "", other: "ignored" })).toEqual({
+        flash: "cheap, routine tasks",
+        pro: null,
+        opus: null,
+      });
+    });
+
+    it("ignores a non-object descriptions argument", () => {
+      expect(buildChoiceCriteria(["a"], ["x"])).toEqual({ a: null });
+      expect(buildChoiceCriteria(["a"], "x")).toEqual({ a: null });
+    });
+  });
+
   describe("parseSystemOneRouteAnswer", () => {
     it("parses valid route answer with choice, confidence and probabilities", () => {
       const payload = {

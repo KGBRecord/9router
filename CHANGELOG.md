@@ -5,6 +5,7 @@
 
 ## Features
 - **Dashboard SSO allowlist** *(personal patch)*: `ssoAllowedEmails` gates dashboard SSO logins — comma/semicolon/newline separated exact addresses or `@domain` entries, editable in Dashboard → Profile → Single Sign-On. Fail-closed: an empty list denies every OIDC/SAML login, and OIDC also rejects `email_verified: false`. Failed allowlist checks feed the shared login limiter.
+- **Smart combos** *(personal patch)*: per-model descriptions (`comboStrategies.<combo>.criteria`) and router instructions (`routerInstructions`) are sent to System One and editable in Dashboard → Combos → Router policy; without them the router only saw model names, never reached the confidence threshold and every request fell back to the first model in the list
 - **Combos**: per-combo context length — auto-resolved as the minimum across member models, with manual override in Dashboard → Combos
 - **Combos**: opt-in exhaustive fallback (`comboExhaustiveFallback`) tries every model before returning an error; configurable in Dashboard → Profile → Routing Strategy
 - **Models**: `GET /api/model-caps` capability API resolving context length per model; surfaced through `/v1/models`
