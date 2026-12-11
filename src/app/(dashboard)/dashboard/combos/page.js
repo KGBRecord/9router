@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -679,6 +680,7 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], cop
   // generic patterns and under-report the limits. getCaps carries the server's
   // answer for /api/models.
   const comboCaps = aggregateComboCapabilities(combo.models, comboByName, getCaps);
+  const describedCount = combo.models.filter((m) => typeof strategy.criteria?.[m] === "string" && strategy.criteria[m].trim()).length;
 
   return (
     <Card padding="sm" className={`group ${selected ? "ring-1 ring-primary/40 bg-primary/[0.03]" : ""}`}>
@@ -784,6 +786,18 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], cop
                   >
                     <span className="material-symbols-outlined text-[13px] text-text-muted">tune</span>
                     <span className="font-medium">{policyLabel}</span>
+                  </button>
+                  <button
+                    onClick={() => setShowPolicyModal(true)}
+                    className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] transition-colors hover:bg-primary/5 ${
+                      describedCount > 0
+                        ? "border-border/70 text-text-main hover:border-primary/50"
+                        : "border-amber-500/50 text-amber-600 hover:border-amber-500"
+                    }`}
+                    title="Describe what each model is for so the router can choose"
+                  >
+                    <span className="material-symbols-outlined text-[13px]">description</span>
+                    <span className="font-medium">{translate("Model descriptions")} {describedCount}/{combo.models.length}</span>
                   </button>
                   {routerModel && (
                     <button
