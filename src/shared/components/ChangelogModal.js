@@ -17,11 +17,23 @@ export default function ChangelogModal({ isOpen, onClose }) {
     if (!isOpen || html) return;
     setLoading(true);
     setError("");
+    const fetchMarkdown = async () => {
+      // Local copy first (includes personal patches), upstream as a fallback
+      // for a build where the route is missing.
+      const res = await fetch(GITHUB_CONFIG.changelogUrl, { cache: "no-store" });
+      if (res.ok) {
+        const text = await res.text();
+        if (text.trim()) return text;
+      }
+      const fallback = GITHUB_CONFIG.changelogFallbackUrl;
+      if (!fallback) throw new Error(`HTTP ${res.status}`);
+      const remote = await fetch(fallback);
+      if (!remote.ok) throw new Error(`HTTP ${remote.status}`);
+      return remote.text();
+    };
+
     Promise.all([
-      fetch(GITHUB_CONFIG.changelogUrl).then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.text();
-      }),
+      fetchMarkdown(),
       import("marked"),
     ])
       .then(([md, { marked }]) => {

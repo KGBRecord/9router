@@ -36,7 +36,10 @@ const nextConfig = {
   outputFileTracingIncludes: {
     // serverExternalPackages keeps undici external; dynamic import("undici")
     // alone doesn't pull it into the trace, so force-ship the real package.
-    "*": ["./node_modules/undici/**/*"]
+    "*": ["./node_modules/undici/**/*"],
+    // /api/changelog reads this repo's CHANGELOG.md at request time; a fs read
+    // is invisible to the tracer, so ship it in the standalone build.
+    "/api/changelog": ["./CHANGELOG.md"]
   },
   outputFileTracingExcludes: {
     "*": ["./gitbook/**/*"]
