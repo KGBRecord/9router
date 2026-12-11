@@ -556,6 +556,7 @@ a third party under a provider named "Self-hosted".
 | ⏱ **Per-Account 5h Session Cap** ⚙️                                               | Skip a Claude/Codex account once its 5h session usage hits your set % (until reset)      | Keep headroom on shared accounts for their owner  |
 | 🎛 **Per-Provider Token Saver Overrides** ⚙️                                      | Toggle RTK/Headroom/Caveman/Ponytail/Pxpipe on/off per provider (e.g. disable Headroom for Anthropic) | Fix schema errors from compression on sensitive providers |
 | 🔐 **SSO Email Allowlist** ⚙️                                                      | Restrict Google OIDC / SAML dashboard logins to listed emails or `@domain`s (fail-closed) | Only your own accounts can reach the dashboard |
+| 🧠 **System One Model Descriptions** ⚙️                                           | Per-model descriptions + router instructions for smart combos (Dashboard → Combos → Model descriptions) | Router reads cost/difficulty and stops defaulting to the priciest model |
 | 📝 **Request Logging**                                                            | Debug mode with full request/response logs                                               | Troubleshoot issues easily                        |
 | 💾 **Cloud Sync**                                                                 | Sync config across devices                                                               | Same setup everywhere                             |
 | 📊 **Usage Analytics**                                                            | Track tokens, cost, trends over time                                                     | Optimize spending                                 |
@@ -733,6 +734,32 @@ Upstream lets dashboard SSO admit **any account the identity provider accepts**.
 - **`email_verified` required:** OIDC denies tokens where the provider says the email is unverified.
 - **Rate-limited:** denied attempts feed the same login limiter as a wrong password.
 - **Stored as:** `ssoAllowedEmails` in settings, so it syncs with Cloud Sync.
+
+### 🧠 System One Model Descriptions
+
+> ⚙️ **Personal patch** — local customization, not part of an official 9Router release.
+
+A `smart` combo asks a System One router model which member should handle each request. Upstream sends only the model **names**: the router cannot tell a cheap workhorse from a flagship, its confidence never reaches the 80% switch threshold, and every request silently falls back to the first model in the list. With an expensive model listed first, trivial work runs on it.
+
+This patch lets each combo describe its own members and steer the question:
+
+- **Where:** Dashboard → Combos → *(smart combo)* → **Model descriptions** (the chip shows `described/total`; it turns amber while descriptions are missing)
+- **Per-model description:** what the model is for, how expensive it is, and when to prefer or avoid it. Written in plain language for the router, not copied from a model card.
+- **Router instructions:** replaces the generic question, e.g. "choose the lowest-cost model that can still do this well; judge difficulty and risk, not length".
+- **Stored as:** `comboStrategies.<combo>.criteria` and `comboStrategies.<combo>.routerInstructions`, so they sync with Cloud Sync and survive restarts.
+- **Fallback unchanged:** models without a description still appear as name-only choices, and a router timeout or error still falls open to the configured order.
+
+```
+Combo "one" (smart, router = clef)
+  1. deepseek-v4-1-flash  → cheapest; routine, well-defined work
+  2. claude-sonnet-5-5    → mid-cost all-rounder for ordinary engineering
+  3. deepseek-v4-pro      → stronger reasoning for hard, large-scale work
+  4. claude-opus-5-5      → most expensive; reserve for the hardest research
+  5. claude-haiku-5-5     → trivial mechanical requests only
+
+→ Router reads the descriptions + instructions and picks per request
+→ Below its confidence threshold it still falls back to this order
+```
 
 ```
 ssoAllowedEmails = """
