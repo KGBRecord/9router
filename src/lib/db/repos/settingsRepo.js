@@ -35,6 +35,9 @@ const DEFAULT_SETTINGS = {
   oidcClientSecret: "",
   oidcScopes: "openid profile email",
   oidcLoginLabel: "Sign in with OIDC",
+  // Comma/newline separated emails or @domain entries allowed to sign in via SSO.
+  // Empty list denies every SSO login (fail-closed).
+  ssoAllowedEmails: "",
   samlEntryPoint: "",
   samlIssuer: "urn:9router:sp",
   samlCert: "",

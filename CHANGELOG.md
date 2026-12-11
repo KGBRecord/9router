@@ -4,6 +4,7 @@
 > no version bump. Cherry-pick if useful; safe to drop when rebasing onto upstream.
 
 ## Features
+- **Dashboard SSO allowlist** *(personal patch)*: `ssoAllowedEmails` gates dashboard SSO logins — comma/semicolon/newline separated exact addresses or `@domain` entries, editable in Dashboard → Profile → Single Sign-On. Fail-closed: an empty list denies every OIDC/SAML login, and OIDC also rejects `email_verified: false`. Failed allowlist checks feed the shared login limiter.
 - **Combos**: per-combo context length — auto-resolved as the minimum across member models, with manual override in Dashboard → Combos
 - **Combos**: opt-in exhaustive fallback (`comboExhaustiveFallback`) tries every model before returning an error; configurable in Dashboard → Profile → Routing Strategy
 - **Models**: `GET /api/model-caps` capability API resolving context length per model; surfaced through `/v1/models`
@@ -12,6 +13,8 @@
 - **Session Limit** *(personal patch)*: per-account 5h session cap (`providerSpecificData.sessionLimitPercent`, 1-99%) for Claude and Codex OAuth connections; accounts at or above the cap are skipped until the window resets (fail-open when usage can't be read)
 
 ## Fixes
+- **SSO**: `authMode: "sso"` (the Profile UI's "<provider> only" card) is now accepted by `getOidcRuntimeConfig`; previously every Google login bounced to `/login?error=oidc_not_configured` while the password form was hidden
+- **Login**: the `/login?error=…` query parameter is now surfaced to the user; SSO failures (denied email, invalid state, expired code) were silently swallowed before
 - **Combo contexts**: keep OpenRouter as context authority for canonical models except Codex GPT-5.5/GPT-5.6 transport-specific windows; dynamic Kiro `auto` routers remain excluded from fixed-context combos
 - **Combo contexts**: classify Codex GPT-5.6 by provider service caps (Sol 372k; Terra/Luna 272k) instead of the public OpenRouter 1.05M catalogue limit, preventing clients from delaying compaction until the upstream context is already exhausted
 - **Ollama Cloud**: show API-key connections on the Free Tier provider card instead of incorrectly reporting `No connections`

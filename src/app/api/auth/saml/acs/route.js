@@ -10,6 +10,7 @@ import {
 } from "@/lib/auth/saml.js";
 import { setDashboardAuthCookie } from "@/lib/auth/dashboardSession";
 import { checkLock, recordFail, recordSuccess, getClientIp } from "@/lib/auth/loginLimiter";
+import { isSsoEmailAllowed } from "@/lib/auth/oidc";
 
 export async function POST(request) {
   const settings = await getSettings();
@@ -50,6 +51,17 @@ export async function POST(request) {
 
     const samlEmail = pickSamlEmail(profile, settings) || null;
     const samlName = pickSamlDisplayName(profile, settings) || "SAML user";
+
+    const allow = isSsoEmailAllowed(settings, samlEmail);
+    if (!allow.allowed) {
+      recordFail(ip);
+      return NextResponse.redirect(
+        new URL(
+          `/login?error=${encodeURIComponent(`SSO login denied for ${samlEmail || "this account"}: ${allow.reason}`)}`,
+          origin
+        )
+      );
+    }
 
     recordSuccess(ip);
 

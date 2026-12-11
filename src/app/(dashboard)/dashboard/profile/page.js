@@ -35,6 +35,8 @@ export default function ProfilePage() {
     oidcScopes: "openid profile email",
     oidcLoginLabel: "Sign in with OIDC",
   });
+  // Shared SSO email allowlist (one entry per line). Empty = deny all SSO logins.
+  const [ssoAllowedEmails, setSsoAllowedEmails] = useState("");
   const [oidcClientSecret, setOidcClientSecret] = useState("");
   const [oidcStatus, setOidcStatus] = useState({ type: "", message: "" });
   const [oidcLoading, setOidcLoading] = useState(false);
@@ -94,6 +96,7 @@ export default function ProfilePage() {
           oidcLoginLabel: data?.oidcLoginLabel || "Sign in with OIDC",
         });
         setOidcClientSecret("");
+        setSsoAllowedEmails(data?.ssoAllowedEmails || "");
         setSsoTypeTab(data?.ssoType || "saml");
         setSamlForm({
           samlEntryPoint: data?.samlEntryPoint || "",
@@ -380,6 +383,7 @@ export default function ProfilePage() {
         oidcClientId: clientId,
         oidcScopes: scopes || "openid profile email",
         oidcLoginLabel: loginLabel || "Sign in with OIDC",
+        ssoAllowedEmails,
       };
       if (secret) {
         payload.oidcClientSecret = secret;
@@ -576,6 +580,7 @@ export default function ProfilePage() {
         samlLoginLabel: samlForm.samlLoginLabel.trim() || "Sign in with SAML SSO",
         samlAttributeEmail: samlForm.samlAttributeEmail.trim() || "email",
         samlAttributeName: samlForm.samlAttributeName.trim() || "name",
+        ssoAllowedEmails,
       };
 
       const res = await fetch("/api/settings", {
@@ -1092,6 +1097,23 @@ export default function ProfilePage() {
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Shared SSO email allowlist */}
+              <div className="flex flex-col gap-2">
+                <label className="font-medium text-sm sm:text-base">Allowed emails</label>
+                <textarea
+                  rows={4}
+                  className="w-full rounded-lg border border-border bg-bg px-3 py-2 font-mono text-xs sm:text-sm outline-none focus:border-primary"
+                  placeholder={"one per line, e.g.\nadmin@example.com\n@yourcompany.com"}
+                  value={ssoAllowedEmails}
+                  onChange={(e) => setSsoAllowedEmails(e.target.value)}
+                  disabled={loading || oidcLoading || samlLoading}
+                />
+                <p className="text-xs sm:text-sm text-text-muted">
+                  Exact addresses or <code className="bg-bg px-1 rounded">@domain</code> entries, one per line (or comma separated).
+                  SSO logins are denied when this list is empty.
+                </p>
               </div>
 
               {ssoTypeTab === "saml" ? (

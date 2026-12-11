@@ -5,11 +5,14 @@ import {
   fetchOidcDiscovery,
   getOidcRuntimeConfig,
   getPublicOrigin,
+  isSsoEmailAllowed,
   pickOidcDisplayName,
   pickOidcEmail,
   verifyOidcIdToken,
 } from "@/lib/auth/oidc";
 import { setDashboardAuthCookie } from "@/lib/auth/dashboardSession";
+import { getSettings } from "@/lib/localDb";
+import { checkLock, recordFail, recordSuccess, getClientIp } from "@/lib/auth/loginLimiter";
 
 function clearOidcCookies(cookieStore) {
   cookieStore.delete("oidc_state");
@@ -71,11 +74,48 @@ export async function GET(request) {
       nonce: storedNonce,
     });
 
+    const settings = await getSettings();
+    const email = pickOidcEmail(payload);
+    const ip = getClientIp(request);
+    const lock = checkLock(ip);
+    if (lock.locked) {
+      clearOidcCookies(cookieStore);
+      return NextResponse.redirect(
+        new URL(
+          `/login?error=${encodeURIComponent(`Too many failed attempts. Try again in ${lock.retryAfter}s.`)}`,
+          getPublicOrigin(request)
+        )
+      );
+    }
+
+    if (payload.email_verified === false) {
+      clearOidcCookies(cookieStore);
+      return NextResponse.redirect(
+        new URL(
+          `/login?error=${encodeURIComponent("SSO login denied: the identity provider has not verified this email address")}`,
+          getPublicOrigin(request)
+        )
+      );
+    }
+
+    const allow = isSsoEmailAllowed(settings, email);
+    if (!allow.allowed) {
+      recordFail(ip);
+      clearOidcCookies(cookieStore);
+      return NextResponse.redirect(
+        new URL(
+          `/login?error=${encodeURIComponent(`SSO login denied for ${email || "this account"}: ${allow.reason}`)}`,
+          getPublicOrigin(request)
+        )
+      );
+    }
+    recordSuccess(ip);
+
     clearOidcCookies(cookieStore);
     await setDashboardAuthCookie(cookieStore, request, {
       oidc: true,
       oidcSub: payload.sub || null,
-      oidcEmail: pickOidcEmail(payload) || null,
+      oidcEmail: email || null,
       oidcName: pickOidcDisplayName(payload),
     });
 

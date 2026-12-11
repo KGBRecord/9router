@@ -50,7 +50,8 @@ export function isOidcConfigured(settings) {
 
 export async function getOidcRuntimeConfig() {
   const settings = await getSettings();
-  if (!["oidc", "both"].includes(settings.authMode) || !isOidcConfigured(settings)) return null;
+  // "sso" is what the Profile UI's "<provider> only" card saves; treat it as an OIDC-only mode.
+  if (!["oidc", "both", "sso"].includes(settings.authMode) || !isOidcConfigured(settings)) return null;
 
   const issuerUrl = trimTrailingSlashes(settings.oidcIssuerUrl);
   return {
@@ -232,3 +233,36 @@ export function pickOidcDisplayName(payload = {}) {
 export function pickOidcEmail(payload = {}) {
   return payload.email || "";
 }
+
+// --- SSO email allowlist -------------------------------------------------
+// settings.ssoAllowedEmails holds a comma/semicolon/newline separated list.
+//   user@example.com  -> exact address
+//   @example.com      -> any address on that exact domain
+// An empty list denies every SSO login (fail-closed by design: enabling SSO
+// without an allowlist would otherwise admit any account the IdP accepts).
+export function parseSsoAllowedEmails(raw) {
+  return String(raw || "")
+    .split(/[\s,;]+/)
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export function isSsoEmailAllowed(settings, email) {
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const entries = parseSsoAllowedEmails(settings?.ssoAllowedEmails);
+
+  if (!entries.length) {
+    return { allowed: false, reason: "No SSO email allowlist configured" };
+  }
+  if (!normalizedEmail) {
+    return { allowed: false, reason: "Identity provider returned no email claim" };
+  }
+
+  const domain = normalizedEmail.split("@").pop() || "";
+  const allowed = entries.some((entry) =>
+    entry.startsWith("@") ? domain === entry.slice(1) : entry === normalizedEmail
+  );
+
+  return allowed ? { allowed: true } : { allowed: false, reason: "Email is not in the SSO allowlist" };
+}
+
