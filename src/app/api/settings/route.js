@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSettings, updateSettings } from "@/lib/localDb";
+import { parseSsoAllowedEmails } from "@/lib/auth/oidc";
 import { applyOutboundProxyEnv } from "@/lib/network/outboundProxy";
 import { resetComboRotation } from "open-sse/services/combo.js";
 import bcrypt from "bcryptjs";
@@ -74,6 +75,26 @@ export async function PATCH(request) {
       if (!body.oidcClientSecret || !String(body.oidcClientSecret).trim()) {
         delete body.oidcClientSecret;
       }
+    }
+
+    // Refuse to turn SSO on without an allowlist: an empty list denies every SSO
+    // login (fail-closed), which would lock the owner out of their own dashboard.
+    const currentSettings = await getSettings();
+    const nextAuthMode = Object.prototype.hasOwnProperty.call(body, "authMode")
+      ? body.authMode
+      : currentSettings.authMode;
+    const nextAllowed = Object.prototype.hasOwnProperty.call(body, "ssoAllowedEmails")
+      ? body.ssoAllowedEmails
+      : currentSettings.ssoAllowedEmails;
+    const ssoEnabledMode = ["oidc", "sso", "saml", "both"].includes(nextAuthMode);
+    if (ssoEnabledMode && parseSsoAllowedEmails(nextAllowed).length === 0) {
+      return NextResponse.json(
+        {
+          error:
+            "Add at least one allowed email (or @domain) before enabling SSO — an empty allowlist denies every SSO login.",
+        },
+        { status: 400, headers: SETTINGS_RESPONSE_HEADERS }
+      );
     }
 
     const settings = await updateSettings(body);
