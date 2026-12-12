@@ -1282,14 +1282,19 @@ export default function ProviderDetailPage() {
     ].filter((m) => { const k = getModelKind(m); return !k || k === "llm"; });
     const disabledSet = new Set(disabledModelIds);
     const displayModels = allModels.filter((m) => !disabledSet.has(m.id));
-    const disabledDisplayModels = allModels.filter((m) => disabledSet.has(m.id));
-    const customModelRows = getProviderCustomModelRows({
+    const allCustomModelRows = getProviderCustomModelRows({
       customModels,
       modelAliases,
       providerAlias: providerStorageAlias,
       builtInModels: models,
       type: "llm",
     });
+    // Custom models honour the same disabled list as built-ins (the API filters by id).
+    const customModelRows = allCustomModelRows.filter((m) => !disabledSet.has(m.id));
+    const disabledDisplayModels = [
+      ...allModels.filter((m) => disabledSet.has(m.id)),
+      ...allCustomModelRows.filter((m) => disabledSet.has(m.id)).map((m) => ({ id: m.id })),
+    ];
 
     return (
       <div className="flex flex-wrap gap-3">
@@ -1398,7 +1403,7 @@ export default function ProviderDetailPage() {
         {suggestedModels.length > 0 && (() => {
           const addedFullModels = new Set([
             ...Object.values(modelAliases),
-            ...customModelRows.map((model) => model.fullModel),
+            ...allCustomModelRows.map((model) => model.fullModel),
           ]);
           const hardcodedIds = new Set(models.map((m) => m.id));
           const notAdded = suggestedModels.filter(
@@ -2063,7 +2068,7 @@ export default function ProviderDetailPage() {
         // is the fetched list itself, which would mark every fetched model built-in.
         builtInIds={new Set(isCompatible ? [] : staticModels.map((m) => m.id))}
         // Everything the built-in list shows right now (registry + live catalog + kilo free).
-        hideableIds={new Set(isCompatible ? [] : [...staticModels, ...models, ...kiloFreeModels].map((m) => m.id))}
+        hideableIds={new Set(isCompatible ? [] : [...staticModels, ...models, ...kiloFreeModels, ...customModels.filter((m) => m.providerAlias === providerStorageAlias && (m.kind || m.type || "llm") === "llm")].map((m) => m.id))}
         customIds={new Set(customModels
           .filter((m) => m.providerAlias === providerStorageAlias && (m.kind || m.type || "llm") === "llm")
           .map((m) => m.id))}

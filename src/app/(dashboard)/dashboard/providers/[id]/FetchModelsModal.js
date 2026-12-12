@@ -10,7 +10,7 @@ const NON_LLM_KINDS = new Set(["image", "embedding", "embeddings", "tts", "stt",
 const APPLY_MODES = [
   { value: "add", label: "Add selected", desc: "Add the ticked models to the saved list. Nothing is removed." },
   { value: "replace", label: "Sync custom list", desc: "Add the ticked models and delete saved custom models that are not ticked." },
-  { value: "hide", label: "Add + hide the rest", desc: "Add the ticked models, show ticked built-ins, and hide every listed (non-custom) model that is not ticked." },
+  { value: "hide", label: "Add + hide the rest", desc: "Add the ticked models, show ticked built-ins, and hide every listed or saved model that is not ticked." },
 ];
 
 // Why Apply is disabled, per mode — each mode has a different "no-op" condition.
