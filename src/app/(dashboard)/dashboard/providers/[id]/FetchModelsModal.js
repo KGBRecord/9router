@@ -216,6 +216,7 @@ export default function FetchModelsModal({
               Will add {toAdd.length}
               {mode === "replace" ? ` · delete ${toRemove.length} custom` : ""}
               {mode === "hide" ? ` · hide ${toHide.length} built-in` : ""}
+              {nothingToDo ? " — nothing to apply: tick a model marked “new”, or pick another mode." : ""}
             </p>
           </>
         )}

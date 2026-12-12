@@ -2050,7 +2050,9 @@ export default function ProviderDetailPage() {
         providerId={providerId}
         providerStorageAlias={providerStorageAlias}
         connections={connections}
-        builtInIds={new Set(isCompatible ? [] : models.map((m) => m.id))}
+        // Registry rows only: for live-catalog providers (claude, cursor, ...) `models`
+        // is the fetched list itself, which would mark every fetched model built-in.
+        builtInIds={new Set(isCompatible ? [] : staticModels.map((m) => m.id))}
         customIds={new Set(customModels
           .filter((m) => m.providerAlias === providerStorageAlias && (m.kind || m.type || "llm") === "llm")
           .map((m) => m.id))}
