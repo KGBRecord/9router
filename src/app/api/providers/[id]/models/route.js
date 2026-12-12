@@ -3,7 +3,7 @@ import { getProviderConnectionById } from "@/models";
 import { isOpenAICompatibleProvider, isAnthropicCompatibleProvider } from "@/shared/constants/providers";
 import { GEMINI_CONFIG, ZED_HOSTED_CONFIG } from "@/lib/oauth/constants/oauth";
 import { refreshGoogleToken, refreshCodexToken, updateProviderCredentials } from "@/sse/services/tokenRefresh";
-import { resolveOllamaLocalHost } from "open-sse/config/providers.js";
+import { resolveOllamaLocalHost, PROVIDERS } from "open-sse/config/providers.js";
 import { getModelsByProviderId } from "open-sse/config/providerModels.js";
 import { ANTIGRAVITY_IDE_BASE_URL, ANTIGRAVITY_IDE_USER_AGENT, ANTIGRAVITY_IDE_VERSION } from "open-sse/providers/shared.js";
 import { resolveKiroModels } from "open-sse/services/kiroModels.js";
@@ -618,6 +618,25 @@ const PROVIDER_MODELS_CONFIG = {
   }
 };
 
+// Providers with no hand-written entry above still expose an OpenAI-style
+// `GET /models` next to their chat endpoint. Derive it from the registry
+// (modelsFetcher > validateUrl > baseUrl minus /chat/completions) so a new
+// provider lists live models without a second hand-maintained table.
+// Only OpenAI-format transports; URLs with {placeholders} are skipped.
+function deriveModelsConfig(providerId) {
+  const p = PROVIDERS[providerId];
+  if (!p) return null;
+  const candidates = [];
+  if (p.modelsFetcher?.url && (p.modelsFetcher.type || "openai") === "openai") candidates.push(p.modelsFetcher.url);
+  if (/\/models\/?$/.test(p.validateUrl || "")) candidates.push(p.validateUrl);
+  const chatUrls = [p, ...(Array.isArray(p.transports) ? p.transports : [])]
+    .filter((t) => t?.format === "openai" && /\/chat\/completions\/?$/.test(t.baseUrl || ""))
+    .map((t) => t.baseUrl.replace(/\/chat\/completions\/?$/, "/models"));
+  candidates.push(...chatUrls);
+  const url = candidates.find((u) => typeof u === "string" && u.startsWith("https://") && !u.includes("{"));
+  return url ? createOpenAIModelsConfig(url) : null;
+}
+
 /**
  * GET /api/providers/[id]/models - Get models list from provider
  */
@@ -704,7 +723,7 @@ export async function GET(request, { params }) {
       });
     }
 
-    const config = PROVIDER_MODELS_CONFIG[connection.provider];
+    const config = PROVIDER_MODELS_CONFIG[connection.provider] || deriveModelsConfig(connection.provider);
     if (!config) {
       return NextResponse.json(
         { error: `Provider ${connection.provider} does not support models listing` },

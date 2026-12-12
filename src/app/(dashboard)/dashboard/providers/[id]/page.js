@@ -21,6 +21,7 @@ import ConnectionRow from "./ConnectionRow";
 import AddApiKeyModal from "./AddApiKeyModal";
 import EditCompatibleNodeModal from "./EditCompatibleNodeModal";
 import AddCustomModelModal from "./AddCustomModelModal";
+import FetchModelsModal from "./FetchModelsModal";
 import BulkImportCodexModal from "./BulkImportCodexModal";
 import BulkImportGrokCliModal from "./BulkImportGrokCliModal";
 import CustomConfigCard from "./CustomConfigCard";
@@ -101,6 +102,7 @@ export default function ProviderDetailPage() {
   const stopOneByOneRef = useRef(false);
   const [importingQoderModels, setImportingQoderModels] = useState(false);
   const [importingClineModels, setImportingClineModels] = useState(false);
+  const [showFetchModels, setShowFetchModels] = useState(false);
   const { copied, copy } = useCopyToClipboard();
 
   const AG_RISK_STORAGE_KEY = "ag_risk_confirmed";
@@ -595,6 +597,43 @@ export default function ProviderDetailPage() {
     } catch (error) {
       console.log("Error adding custom model:", error);
     }
+  };
+
+  // Apply a fetched provider catalog to the models 9router stores: add custom
+  // models, optionally delete saved custom ones, optionally hide built-ins.
+  const handleApplyFetchedModels = async ({ add, removeCustom, hide }) => {
+    const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    let added = 0;
+    let removed = 0;
+    for (let i = 0; i < add.length; i += 10) {
+      const results = await Promise.all(add.slice(i, i + 10).map((m) => post("/api/models/custom", {
+        providerAlias: providerStorageAlias,
+        id: m.id,
+        type: "llm",
+        ...(m.name && m.name !== m.id ? { name: m.name } : {}),
+        ...(m.caps ? { caps: m.caps } : {}),
+        ...(m.upstreamModelId ? { upstreamModelId: m.upstreamModelId } : {}),
+      })));
+      added += results.filter((r) => r.ok).length;
+    }
+    for (let i = 0; i < removeCustom.length; i += 10) {
+      const results = await Promise.all(removeCustom.slice(i, i + 10).map((id) => fetch(
+        `/api/models/custom?${new URLSearchParams({ providerAlias: providerStorageAlias, id, type: "llm" })}`,
+        { method: "DELETE" },
+      )));
+      removed += results.filter((r) => r.ok).length;
+    }
+    let hidden = 0;
+    if (hide.length > 0) {
+      const res = await post("/api/models/disabled", { providerAlias: providerStorageAlias, ids: hide });
+      if (res.ok) hidden = hide.length;
+    }
+    await Promise.all([fetchCustomModels(), fetchDisabledModels()]);
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("customModelChanged"));
+    const parts = [`added ${added}/${add.length}`];
+    if (removeCustom.length) parts.push(`deleted ${removed}/${removeCustom.length}`);
+    if (hide.length) parts.push(`hidden ${hidden}/${hide.length}`);
+    return `Done: ${parts.join(", ")}.`;
   };
 
   const handleDeleteCustomModel = async (modelId, type = "llm", providerAliasOverride = providerStorageAlias) => {
@@ -1222,6 +1261,7 @@ export default function ProviderDetailPage() {
           onDeleteCustomModel={(modelId) => handleDeleteCustomModel(modelId, "llm", providerStorageAlias)}
           connections={connections}
           isAnthropic={isAnthropicCompatible}
+          onOpenFetchModels={() => setShowFetchModels(true)}
         />
       );
     }
@@ -1307,6 +1347,16 @@ export default function ProviderDetailPage() {
           Add Model
         </button>
 
+        {/* Fetch the provider's own model list and choose how to apply it */}
+        {connections.some((conn) => conn.isActive !== false) && (
+          <button
+            onClick={() => setShowFetchModels(true)}
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-blue-500/40 px-3 py-2 text-xs text-blue-600 dark:text-blue-400 transition-colors hover:border-blue-500 hover:bg-blue-500/5 sm:w-auto"
+          >
+            <span className="material-symbols-outlined text-sm">cloud_download</span>
+            Fetch from provider
+          </button>
+        )}
         {/* Import Qoder models button — only show for qoder/qoder-cn provider */}
         {(providerId === "qoder" || providerId === "qoder-cn") && connections.some((conn) => conn.isActive !== false) && (
           <button
@@ -1994,6 +2044,19 @@ export default function ProviderDetailPage() {
           isAnthropic={isAnthropicCompatible}
         />
       )}
+      {showFetchModels && <FetchModelsModal
+        isOpen
+        onClose={() => setShowFetchModels(false)}
+        providerId={providerId}
+        providerStorageAlias={providerStorageAlias}
+        connections={connections}
+        builtInIds={new Set(isCompatible ? [] : models.map((m) => m.id))}
+        customIds={new Set(customModels
+          .filter((m) => m.providerAlias === providerStorageAlias && (m.kind || m.type || "llm") === "llm")
+          .map((m) => m.id))}
+        disabledIds={new Set(disabledModelIds)}
+        onApply={handleApplyFetchedModels}
+      />}
       {!isCompatible && (
         <AddCustomModelModal
           isOpen={showAddCustomModel}
