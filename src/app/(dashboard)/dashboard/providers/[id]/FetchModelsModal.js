@@ -183,8 +183,8 @@ export default function FetchModelsModal({
                 className="flex-1 min-w-[180px] px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary"
               />
               <Button size="sm" variant="secondary" onClick={() => setMany(visible.filter((r) => statusOf(r.id) === "new"), true)}>Select new</Button>
-              <Button size="sm" variant="secondary" onClick={() => setMany(visible, true)}>Select all</Button>
-              <Button size="sm" variant="secondary" onClick={() => setMany(visible, false)}>Clear</Button>
+              <Button size="sm" variant="secondary" onClick={() => setMany(visible, true)}>{needle ? "Select all shown" : "Select all"}</Button>
+              <Button size="sm" variant="secondary" onClick={() => setSelected(new Set())} disabled={selected.size === 0}>Deselect all</Button>
             </div>
             <p className="text-xs text-text-muted">
               {fetched.length} fetched · {newCount} new · {selected.size} selected
