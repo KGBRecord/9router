@@ -601,7 +601,7 @@ export default function ProviderDetailPage() {
 
   // Apply a fetched provider catalog to the models 9router stores: add custom
   // models, optionally delete saved custom ones, optionally hide built-ins.
-  const handleApplyFetchedModels = async ({ add, removeCustom, hide }) => {
+  const handleApplyFetchedModels = async ({ add, removeCustom, hide, show = [] }) => {
     const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     let added = 0;
     let removed = 0;
@@ -628,11 +628,20 @@ export default function ProviderDetailPage() {
       const res = await post("/api/models/disabled", { providerAlias: providerStorageAlias, ids: hide });
       if (res.ok) hidden = hide.length;
     }
+    let shown = 0;
+    for (let i = 0; i < show.length; i += 10) {
+      const results = await Promise.all(show.slice(i, i + 10).map((id) => fetch(
+        `/api/models/disabled?providerAlias=${encodeURIComponent(providerStorageAlias)}&id=${encodeURIComponent(id)}`,
+        { method: "DELETE" },
+      )));
+      shown += results.filter((r) => r.ok).length;
+    }
     await Promise.all([fetchCustomModels(), fetchDisabledModels()]);
     if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("customModelChanged"));
     const parts = [`added ${added}/${add.length}`];
     if (removeCustom.length) parts.push(`deleted ${removed}/${removeCustom.length}`);
     if (hide.length) parts.push(`hidden ${hidden}/${hide.length}`);
+    if (show.length) parts.push(`shown ${shown}/${show.length}`);
     return `Done: ${parts.join(", ")}.`;
   };
 

@@ -10,8 +10,15 @@ const NON_LLM_KINDS = new Set(["image", "embedding", "embeddings", "tts", "stt",
 const APPLY_MODES = [
   { value: "add", label: "Add selected", desc: "Add the ticked models to the saved list. Nothing is removed." },
   { value: "replace", label: "Sync custom list", desc: "Add the ticked models and delete saved custom models that are not ticked." },
-  { value: "hide", label: "Add + hide the rest", desc: "Add the ticked models and hide built-in models the provider no longer lists." },
+  { value: "hide", label: "Add + hide the rest", desc: "Add the ticked models, show ticked built-ins, and hide every built-in model that is not ticked." },
 ];
+
+// Why Apply is disabled, per mode — each mode has a different "no-op" condition.
+const IDLE_HINT = {
+  add: "nothing to add: every ticked model is already saved or built-in.",
+  replace: "nothing to change: the ticked list already matches your saved custom models.",
+  hide: "nothing to change: every unticked built-in is already hidden.",
+};
 
 function stripPrefix(id, prefixes) {
   for (const prefix of prefixes) {
@@ -100,7 +107,6 @@ export default function FetchModelsModal({
     fetchModels(connectionId);
   }, []);
 
-  const fetchedIds = useMemo(() => new Set(fetched.map((r) => r.id)), [fetched]);
   const statusOf = (id) => (builtInIds.has(id) ? "built-in" : customIds.has(id) ? "saved" : "new");
   const needle = search.trim().toLowerCase();
   const visible = fetched.filter((r) => !needle || r.id.toLowerCase().includes(needle) || String(r.name).toLowerCase().includes(needle));
@@ -118,15 +124,16 @@ export default function FetchModelsModal({
 
   const toAdd = fetched.filter((r) => selected.has(r.id) && !builtInIds.has(r.id) && !customIds.has(r.id));
   const toRemove = mode === "replace" ? [...customIds].filter((id) => !selected.has(id)) : [];
-  const toHide = mode === "hide" ? [...builtInIds].filter((id) => !fetchedIds.has(id) && !disabledIds.has(id)) : [];
-  const nothingToDo = toAdd.length === 0 && toRemove.length === 0 && toHide.length === 0;
+  const toHide = mode === "hide" ? [...builtInIds].filter((id) => !selected.has(id) && !disabledIds.has(id)) : [];
+  const toShow = mode === "hide" ? [...builtInIds].filter((id) => selected.has(id) && disabledIds.has(id)) : [];
+  const nothingToDo = toAdd.length === 0 && toRemove.length === 0 && toHide.length === 0 && toShow.length === 0;
 
   const handleApply = async () => {
     if (applying || nothingToDo) return;
     setApplying(true);
     setResult("");
     try {
-      const summary = await onApply({ add: toAdd, removeCustom: toRemove, hide: toHide });
+      const summary = await onApply({ add: toAdd, removeCustom: toRemove, hide: toHide, show: toShow });
       setResult(summary || "Applied.");
       // Refresh statuses against the updated saved list.
       setSelected(new Set());
@@ -215,8 +222,8 @@ export default function FetchModelsModal({
             <p className="text-xs text-text-muted">
               Will add {toAdd.length}
               {mode === "replace" ? ` · delete ${toRemove.length} custom` : ""}
-              {mode === "hide" ? ` · hide ${toHide.length} built-in` : ""}
-              {nothingToDo ? " — nothing to apply: tick a model marked “new”, or pick another mode." : ""}
+              {mode === "hide" ? ` · hide ${toHide.length} built-in · show ${toShow.length}` : ""}
+              {nothingToDo ? ` — ${IDLE_HINT[mode]}` : ""}
             </p>
           </>
         )}
