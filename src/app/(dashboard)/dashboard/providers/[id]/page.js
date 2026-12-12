@@ -2062,6 +2062,8 @@ export default function ProviderDetailPage() {
         // Registry rows only: for live-catalog providers (claude, cursor, ...) `models`
         // is the fetched list itself, which would mark every fetched model built-in.
         builtInIds={new Set(isCompatible ? [] : staticModels.map((m) => m.id))}
+        // Everything the built-in list shows right now (registry + live catalog + kilo free).
+        hideableIds={new Set(isCompatible ? [] : [...staticModels, ...models, ...kiloFreeModels].map((m) => m.id))}
         customIds={new Set(customModels
           .filter((m) => m.providerAlias === providerStorageAlias && (m.kind || m.type || "llm") === "llm")
           .map((m) => m.id))}

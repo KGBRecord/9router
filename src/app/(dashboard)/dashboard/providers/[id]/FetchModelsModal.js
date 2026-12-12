@@ -10,7 +10,7 @@ const NON_LLM_KINDS = new Set(["image", "embedding", "embeddings", "tts", "stt",
 const APPLY_MODES = [
   { value: "add", label: "Add selected", desc: "Add the ticked models to the saved list. Nothing is removed." },
   { value: "replace", label: "Sync custom list", desc: "Add the ticked models and delete saved custom models that are not ticked." },
-  { value: "hide", label: "Add + hide the rest", desc: "Add the ticked models, show ticked built-ins, and hide every built-in model that is not ticked." },
+  { value: "hide", label: "Add + hide the rest", desc: "Add the ticked models, show ticked built-ins, and hide every listed (non-custom) model that is not ticked." },
 ];
 
 // Why Apply is disabled, per mode — each mode has a different "no-op" condition.
@@ -34,6 +34,7 @@ export default function FetchModelsModal({
   providerStorageAlias,
   connections,
   builtInIds,
+  hideableIds,
   customIds,
   disabledIds,
   onApply,
@@ -124,8 +125,8 @@ export default function FetchModelsModal({
 
   const toAdd = fetched.filter((r) => selected.has(r.id) && !builtInIds.has(r.id) && !customIds.has(r.id));
   const toRemove = mode === "replace" ? [...customIds].filter((id) => !selected.has(id)) : [];
-  const toHide = mode === "hide" ? [...builtInIds].filter((id) => !selected.has(id) && !disabledIds.has(id)) : [];
-  const toShow = mode === "hide" ? [...builtInIds].filter((id) => selected.has(id) && disabledIds.has(id)) : [];
+  const toHide = mode === "hide" ? [...hideableIds].filter((id) => !selected.has(id) && !disabledIds.has(id)) : [];
+  const toShow = mode === "hide" ? [...hideableIds].filter((id) => selected.has(id) && disabledIds.has(id)) : [];
   const nothingToDo = toAdd.length === 0 && toRemove.length === 0 && toHide.length === 0 && toShow.length === 0;
 
   const handleApply = async () => {
@@ -222,7 +223,7 @@ export default function FetchModelsModal({
             <p className="text-xs text-text-muted">
               Will add {toAdd.length}
               {mode === "replace" ? ` · delete ${toRemove.length} custom` : ""}
-              {mode === "hide" ? ` · hide ${toHide.length} built-in · show ${toShow.length}` : ""}
+              {mode === "hide" ? ` · hide ${toHide.length} listed · show ${toShow.length}` : ""}
               {nothingToDo ? ` — ${IDLE_HINT[mode]}` : ""}
             </p>
           </>
@@ -249,6 +250,7 @@ FetchModelsModal.propTypes = {
   providerStorageAlias: PropTypes.string.isRequired,
   connections: PropTypes.arrayOf(PropTypes.object).isRequired,
   builtInIds: PropTypes.instanceOf(Set).isRequired,
+  hideableIds: PropTypes.instanceOf(Set).isRequired,
   customIds: PropTypes.instanceOf(Set).isRequired,
   disabledIds: PropTypes.instanceOf(Set).isRequired,
   onApply: PropTypes.func.isRequired,
