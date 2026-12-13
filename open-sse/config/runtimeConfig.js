@@ -128,6 +128,8 @@ export const DEFAULT_MAX_TOKENS = 64000;
 export const DEFAULT_MIN_TOKENS = 32000;
 
 export const TOKEN_SAVER_HEADER = "x-9router-token-saver";
+// Per-request opt-out for Humanizer only (independent of TOKEN_SAVER_HEADER)
+export const HUMANIZER_HEADER = "x-9router-humanizer";
 
 // Retry config for 429 responses (legacy - kept for backward compatibility)
 export const RETRY_CONFIG = {

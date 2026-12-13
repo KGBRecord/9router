@@ -420,4 +420,38 @@ describe("handleChatCore Headroom diagnostics", () => {
       }),
     }));
   });
+
+  describe("Humanizer header and independence", () => {
+    const run = async (headers, extra = {}) => {
+      executeMock.mockClear();
+      await handleChatCore({
+        body: { model: "gpt-4o", stream: false, messages: [{ role: "user", content: "hi" }] },
+        modelInfo: { provider: "openai", model: "gpt-4o" },
+        credentials: { apiKey: "test-key", providerSpecificData: {} },
+        log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn() },
+        connectionId: "test-conn",
+        humanizerEnabled: true,
+        humanizerLevel: "lite",
+        clientRawRequest: { endpoint: "/v1/chat/completions", body: {}, headers: { accept: "application/json", ...headers } },
+        ...extra,
+      });
+      return JSON.stringify(executeMock.mock.calls[0][0].body);
+    };
+
+    it("injects Humanizer by default", async () => {
+      expect(await run({})).toContain("Humanizer:");
+    });
+
+    it("x-9router-humanizer: off skips Humanizer", async () => {
+      expect(await run({ "x-9router-humanizer": "off" })).not.toContain("Humanizer:");
+    });
+
+    it("x-9router-token-saver: off does NOT skip Humanizer", async () => {
+      expect(await run({ "x-9router-token-saver": "off" })).toContain("Humanizer:");
+    });
+
+    it("does nothing when disabled", async () => {
+      expect(await run({}, { humanizerEnabled: false })).not.toContain("Humanizer:");
+    });
+  });
 });

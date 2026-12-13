@@ -65,6 +65,8 @@ const DEFAULT_SETTINGS = {
   ponytailEnabled: false,
   ponytailLevel: "full",
   tokenSaverStrategies: {},
+  humanizerEnabled: false,
+  humanizerLevel: "full",
   // User-authored system prompt, injected independently of the built-in savers.
   customPromptEnabled: false,
   customPrompt: "",

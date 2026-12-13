@@ -147,6 +147,19 @@ export default function TokenSaverStrategyCard({ providerId }) {
         
         <div className="flex items-center justify-between">
           <div>
+            <p className="text-sm font-medium">Humanizer (Built-in, Write Like a Person)</p>
+          </div>
+          <button 
+            disabled={saving}
+            onClick={() => handleToggle("humanizer")} 
+            className="text-sm px-3 py-1.5 rounded bg-surface-2 border border-border hover:bg-surface-3 transition-colors min-w-[90px] text-center disabled:opacity-50"
+          >
+            {renderState(strategy.humanizer)}
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div>
             <p className="text-sm font-medium">Pxpipe (Image Optimization)</p>
           </div>
           <button 
