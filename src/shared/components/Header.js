@@ -114,6 +114,13 @@ const getPageInfo = (pathname) => {
       icon: "security",
       breadcrumbs: [],
     };
+  if (pathname.includes("/built-in"))
+    return {
+      title: "Built-in",
+      description: "Built-in prompt features such as Humanizer",
+      icon: "edit_note",
+      breadcrumbs: [],
+    };
   if (pathname.includes("/token-saver"))
     return {
       title: "Token Saver",

@@ -357,6 +357,7 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
     const headroomEnabled = tokenSaverStrategy.headroom !== undefined ? tokenSaverStrategy.headroom : !!chatSettings.headroomEnabled;
     const cavemanEnabled = tokenSaverStrategy.caveman !== undefined ? tokenSaverStrategy.caveman : !!chatSettings.cavemanEnabled;
     const ponytailEnabled = tokenSaverStrategy.ponytail !== undefined ? tokenSaverStrategy.ponytail : !!chatSettings.ponytailEnabled;
+    const humanizerEnabled = tokenSaverStrategy.humanizer !== undefined ? tokenSaverStrategy.humanizer : !!chatSettings.humanizerEnabled;
     const pxpipeEnabled = tokenSaverStrategy.pxpipe !== undefined ? tokenSaverStrategy.pxpipe : !!chatSettings.pxpipeEnabled;
 
     const result = await handleChatCore({
@@ -379,6 +380,8 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
       cavemanLevel: chatSettings.cavemanLevel || "full",
       ponytailEnabled,
       ponytailLevel: chatSettings.ponytailLevel || "full",
+      humanizerEnabled,
+      humanizerLevel: chatSettings.humanizerLevel || "full",
       customPromptEnabled: !!chatSettings.customPromptEnabled,
       customPrompt: chatSettings.customPrompt || "",
       reaAllowEnabled: !!chatSettings.reaAllowEnabled,

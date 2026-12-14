@@ -565,6 +565,8 @@ a third party under a provider named "Self-hosted".
 
 Set `X-9Router-Token-Saver: off` to bypass all token savers for one chat request.
 
+Set `X-9Router-Humanizer: off` to skip the Humanizer prompt (Dashboard → Built-in) for one chat request. It is independent of the Token-Saver header.
+
 > ⚙️ = personal patch (local customization, not part of an official 9Router release).
 
 <details>
