@@ -4,6 +4,7 @@ import { isOpenAICompatibleProvider, isAnthropicCompatibleProvider } from "@/sha
 import { GEMINI_CONFIG, ZED_HOSTED_CONFIG } from "@/lib/oauth/constants/oauth";
 import { refreshGoogleToken, refreshCodexToken, updateProviderCredentials } from "@/sse/services/tokenRefresh";
 import { resolveOllamaLocalHost, PROVIDERS } from "open-sse/config/providers.js";
+import { PROVIDER_MEDIA } from "open-sse/providers/index.js";
 import { getModelsByProviderId } from "open-sse/config/providerModels.js";
 import { ANTIGRAVITY_IDE_BASE_URL, ANTIGRAVITY_IDE_USER_AGENT, ANTIGRAVITY_IDE_VERSION } from "open-sse/providers/shared.js";
 import { resolveKiroModels } from "open-sse/services/kiroModels.js";
@@ -214,6 +215,25 @@ function buildQoderModelsResolver(providerId) {
   };
 }
 
+const parseMavisModels = (data) => (data?.providers || []).flatMap((entry) =>
+  Object.entries(entry?.config?.models || {}).map(([id, m]) => ({
+    id,
+    name: m?.name || id,
+    contextLength: m?.limit?.context,
+    maxOutputTokens: m?.limit?.output,
+    isVL: Array.isArray(m?.modalities?.input) ? m.modalities.input.includes("image") : undefined,
+    isReasoning: typeof m?.reasoning === "boolean" ? m.reasoning : undefined,
+  })));
+
+const createMavisModelsConfig = (providerId) => ({
+  url: PROVIDER_MEDIA[providerId].modelsFetcher.url,
+  method: "GET",
+  headers: { "Content-Type": "application/json" },
+  authHeader: "Authorization",
+  authPrefix: "Bearer ",
+  parseResponse: parseMavisModels,
+});
+
 // Provider models endpoints configuration
 const PROVIDER_MODELS_CONFIG = {
   "muse": {
@@ -337,6 +357,10 @@ const PROVIDER_MODELS_CONFIG = {
       warning: "MiniMax returned no live models; falling back to static catalog.",
     },
   },
+  // MiniMax Code (Mavis) publishes a public catalogue: providers[].config.models is
+  // an id-keyed map, not an OpenAI `data[]` list.
+  "minimax-code": createMavisModelsConfig("minimax-code"),
+  "minimax-code-global": createMavisModelsConfig("minimax-code-global"),
   anthropic: {
     url: "https://api.anthropic.com/v1/models",
     method: "GET",
@@ -622,11 +646,16 @@ const PROVIDER_MODELS_CONFIG = {
 // (modelsFetcher > validateUrl > baseUrl minus /chat/completions) so a new
 // provider lists live models without a second hand-maintained table.
 // Only OpenAI-format transports; URLs with {placeholders} are skipped.
+const NON_OPENAI_FETCHER_TYPES = new Set(["minimax-code", "mimo-free"]);
+
 function deriveModelsConfig(providerId) {
   const p = PROVIDERS[providerId];
   if (!p) return null;
   const candidates = [];
-  if (p.modelsFetcher?.url && (p.modelsFetcher.type || "openai") === "openai") candidates.push(p.modelsFetcher.url);
+  // modelsFetcher lives on PROVIDER_MEDIA (not PROVIDERS). Its `type` only picks the
+  // "suggested models" filter, so any fetcher URL is OpenAI-shaped except these.
+  const fetcher = PROVIDER_MEDIA[providerId]?.modelsFetcher;
+  if (fetcher?.url && !NON_OPENAI_FETCHER_TYPES.has(fetcher.type)) candidates.push(fetcher.url);
   if (/\/models\/?$/.test(p.validateUrl || "")) candidates.push(p.validateUrl);
   const chatUrls = [p, ...(Array.isArray(p.transports) ? p.transports : [])]
     .filter((t) => t?.format === "openai" && /\/chat\/completions\/?$/.test(t.baseUrl || ""))
