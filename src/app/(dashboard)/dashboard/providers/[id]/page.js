@@ -22,6 +22,7 @@ import AddApiKeyModal from "./AddApiKeyModal";
 import EditCompatibleNodeModal from "./EditCompatibleNodeModal";
 import AddCustomModelModal from "./AddCustomModelModal";
 import FetchModelsModal from "./FetchModelsModal";
+import { applyFetchedModels } from "./applyFetchedModels";
 import BulkImportCodexModal from "./BulkImportCodexModal";
 import BulkImportGrokCliModal from "./BulkImportGrokCliModal";
 import CustomConfigCard from "./CustomConfigCard";
@@ -602,53 +603,11 @@ export default function ProviderDetailPage() {
 
   // Apply a fetched provider catalog to the models 9router stores: add custom
   // models, optionally delete saved custom ones, optionally hide built-ins.
-  const handleApplyFetchedModels = async ({ add, removeCustom, hide, show = [] }) => {
-    const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    let added = 0;
-    let removed = 0;
-    for (let i = 0; i < add.length; i += 10) {
-      const results = await Promise.all(add.slice(i, i + 10).map((m) => post("/api/models/custom", {
-        providerAlias: providerStorageAlias,
-        id: m.id,
-        type: m.type || "llm",
-        ...(m.name && m.name !== m.id ? { name: m.name } : {}),
-        ...(m.caps && (m.type || "llm") === "llm" ? { caps: m.caps } : {}),
-        ...(m.upstreamModelId ? { upstreamModelId: m.upstreamModelId } : {}),
-      })));
-      added += results.filter((r) => r.ok).length;
-      // Converted models: drop the old chat row once the typed one is saved.
-      await Promise.all(add.slice(i, i + 10).filter((m, k) => m.convertFromLlm && results[k].ok).map((m) => fetch(
-        `/api/models/custom?${new URLSearchParams({ providerAlias: providerStorageAlias, id: m.id, type: "llm" })}`,
-        { method: "DELETE" },
-      )));
-    }
-    for (let i = 0; i < removeCustom.length; i += 10) {
-      const results = await Promise.all(removeCustom.slice(i, i + 10).map((id) => fetch(
-        `/api/models/custom?${new URLSearchParams({ providerAlias: providerStorageAlias, id, type: "llm" })}`,
-        { method: "DELETE" },
-      )));
-      removed += results.filter((r) => r.ok).length;
-    }
-    let hidden = 0;
-    if (hide.length > 0) {
-      const res = await post("/api/models/disabled", { providerAlias: providerStorageAlias, ids: hide });
-      if (res.ok) hidden = hide.length;
-    }
-    let shown = 0;
-    for (let i = 0; i < show.length; i += 10) {
-      const results = await Promise.all(show.slice(i, i + 10).map((id) => fetch(
-        `/api/models/disabled?providerAlias=${encodeURIComponent(providerStorageAlias)}&id=${encodeURIComponent(id)}`,
-        { method: "DELETE" },
-      )));
-      shown += results.filter((r) => r.ok).length;
-    }
+  const handleApplyFetchedModels = async (args) => {
+    const summary = await applyFetchedModels({ providerAlias: providerStorageAlias, ...args });
     await Promise.all([fetchCustomModels(), fetchDisabledModels()]);
     if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("customModelChanged"));
-    const parts = [`added ${added}/${add.length}`];
-    if (removeCustom.length) parts.push(`deleted ${removed}/${removeCustom.length}`);
-    if (hide.length) parts.push(`hidden ${hidden}/${hide.length}`);
-    if (show.length) parts.push(`shown ${shown}/${show.length}`);
-    return `Done: ${parts.join(", ")}.`;
+    return summary;
   };
 
   const handleDeleteCustomModel = async (modelId, type = "llm", providerAliasOverride = providerStorageAlias) => {

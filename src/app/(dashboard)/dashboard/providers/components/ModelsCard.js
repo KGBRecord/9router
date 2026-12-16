@@ -6,7 +6,9 @@ import { useState, useCallback, useEffect } from "react";
 import PropTypes from "prop-types";
 import { Card, Button, Modal } from "@/shared/components";
 import { getModelsByProviderId, getModelKind } from "@/shared/constants/models";
-import { getProviderAlias } from "@/shared/constants/providers";
+import { getProviderAlias, FREE_PROVIDERS } from "@/shared/constants/providers";
+import FetchModelsModal from "../[id]/FetchModelsModal";
+import { applyFetchedModels } from "../[id]/applyFetchedModels";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 
 // ── ModelRow ───────────────────────────────────────────────────
@@ -118,6 +120,8 @@ export default function ModelsCard({ providerId, kindFilter, providerAliasOverri
   const [testingModelId, setTestingModelId] = useState(null);
   const [testError, setTestError] = useState("");
   const [showAddCustomModel, setShowAddCustomModel] = useState(false);
+  const [showFetchModels, setShowFetchModels] = useState(false);
+  const [connections, setConnections] = useState([]);
 
   const providerAlias = providerAliasOverride || getProviderAlias(providerId);
   const effectiveType = kindFilter || "llm";
@@ -136,6 +140,16 @@ export default function ModelsCard({ providerId, kindFilter, providerAliasOverri
   }, []);
 
   useEffect(() => { fetchData(); }, [fetchData]);
+
+  // Connections of this provider: the fetch button needs one (or a keyless public catalogue).
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/providers", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { connections: [] }))
+      .then((d) => { if (!cancelled) setConnections((d.connections || []).filter((c) => c.provider === providerId)); })
+      .catch(() => { if (!cancelled) setConnections([]); });
+    return () => { cancelled = true; };
+  }, [providerId]);
 
   const handleSetAlias = async (modelId, alias) => {
     const fullModel = `${providerAlias}/${modelId}`;
@@ -181,6 +195,13 @@ export default function ModelsCard({ providerId, kindFilter, providerAliasOverri
     } catch (e) { console.log("delete custom model error:", e); }
   };
 
+  const handleApplyFetchedModels = async (args) => {
+    const summary = await applyFetchedModels({ providerAlias, kind: effectiveType, ...args });
+    await fetchData();
+    window.dispatchEvent(new CustomEvent("customModelChanged"));
+    return summary;
+  };
+
   const handleTestModel = async (modelId) => {
     if (testingModelId) return;
     setTestingModelId(modelId);
@@ -216,6 +237,13 @@ export default function ModelsCard({ providerId, kindFilter, providerAliasOverri
   );
 
   const displayModels = applyQoderModelNames(builtInModels, customModels, providerAlias);
+
+  // Keyless providers (e.g. opencode free) have no stored connection: use their public catalogue.
+  const isNoAuth = !!FREE_PROVIDERS[providerId]?.noAuth;
+  const hasActiveConnection = connections.some((c) => c.isActive !== false);
+  const fetchConnections = hasActiveConnection || !isNoAuth
+    ? connections
+    : [{ id: `noauth:${providerId}`, name: "Public catalogue (no auth)", isActive: true }];
 
   return (
     <>
@@ -270,8 +298,33 @@ export default function ModelsCard({ providerId, kindFilter, providerAliasOverri
             <span className="material-symbols-outlined text-sm">add</span>
             Add Model
           </button>
+
+          {(hasActiveConnection || isNoAuth) && (
+            <button
+              onClick={() => setShowFetchModels(true)}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-blue-500/40 text-xs text-blue-600 dark:text-blue-400 hover:border-blue-500 hover:bg-blue-500/5 transition-colors"
+            >
+              <span className="material-symbols-outlined text-sm">cloud_download</span>
+              Fetch from provider
+            </button>
+          )}
         </div>
       </Card>
+
+      {showFetchModels && (
+        <FetchModelsModal
+          isOpen
+          onClose={() => setShowFetchModels(false)}
+          providerId={providerId}
+          providerStorageAlias={providerAlias}
+          kind={effectiveType}
+          allowHide={false}
+          connections={fetchConnections}
+          builtInIds={new Set(builtInModels.map((m) => m.id))}
+          customIds={new Set(myCustomModels.map((m) => m.id))}
+          onApply={handleApplyFetchedModels}
+        />
+      )}
 
       <AddCustomModelModal
         isOpen={showAddCustomModel}

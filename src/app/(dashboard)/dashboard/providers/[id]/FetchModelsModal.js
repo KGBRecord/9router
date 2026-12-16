@@ -20,6 +20,8 @@ const IDLE_HINT = {
   hide: "nothing to change: every unticked built-in is already hidden.",
 };
 
+const EMPTY_SET = new Set();
+
 function stripPrefix(id, prefixes) {
   for (const prefix of prefixes) {
     if (prefix && id.startsWith(`${prefix}/`)) return id.slice(prefix.length + 1);
@@ -32,12 +34,14 @@ export default function FetchModelsModal({
   onClose,
   providerId,
   providerStorageAlias,
+  kind = "llm",
+  allowHide = true,
   connections,
   builtInIds,
-  hideableIds,
+  hideableIds = EMPTY_SET,
   customIds,
-  systemoneIds,
-  disabledIds,
+  systemoneIds = EMPTY_SET,
+  disabledIds = EMPTY_SET,
   onApply,
 }) {
   const activeConnections = useMemo(() => connections.filter((c) => c.isActive !== false), [connections]);
@@ -71,8 +75,11 @@ export default function FetchModelsModal({
       for (const model of data.models || []) {
         const raw = model?.id || model?.slug || model?.model || model?.name;
         if (typeof raw !== "string" || !raw) continue;
-        const kind = model.kind || model.type;
-        if (typeof kind === "string" && NON_LLM_KINDS.has(kind.toLowerCase())) continue;
+        const modelKind = model.kind || model.type;
+        if (typeof modelKind === "string") {
+          // Chat page: skip non-chat rows. Media page: skip rows the catalogue tags as another kind.
+          if (kind === "llm" ? NON_LLM_KINDS.has(modelKind.toLowerCase()) : modelKind.toLowerCase() !== kind) continue;
+        }
         const id = stripPrefix(raw.replace(/^models\//, ""), [providerId, providerStorageAlias]);
         if (!id || seen.has(id)) continue;
         seen.add(id);
@@ -94,7 +101,7 @@ export default function FetchModelsModal({
     } finally {
       setLoading(false);
     }
-  }, [providerId, providerStorageAlias, builtInIds, customIds]);
+  }, [providerId, providerStorageAlias, kind, builtInIds, customIds]);
 
   const load = (connId) => {
     setLoading(true);
@@ -129,10 +136,13 @@ export default function FetchModelsModal({
 
   // Chat: only models not saved yet. System One: also ticked models saved as chat, which
   // are converted (stored as systemone, chat row removed).
+  // Media pages (kind != llm) always save as their own kind; only the chat page can pick.
+  const saveType = kind === "llm" ? addAs : kind;
+  const savedAs = kind !== "llm" ? customIds : saveType === "systemone" ? systemoneIds : customIds;
   const toAdd = fetched
-    .filter((r) => selected.has(r.id) && !builtInIds.has(r.id)
-      && (addAs === "systemone" ? !systemoneIds.has(r.id) : !customIds.has(r.id) && !systemoneIds.has(r.id)))
-    .map((r) => ({ ...r, type: addAs, convertFromLlm: addAs === "systemone" && customIds.has(r.id) }));
+    .filter((r) => selected.has(r.id) && !builtInIds.has(r.id) && !savedAs.has(r.id)
+      && !(kind === "llm" && saveType === "llm" && systemoneIds.has(r.id)))
+    .map((r) => ({ ...r, type: saveType, convertFromLlm: kind === "llm" && saveType === "systemone" && customIds.has(r.id) }));
   const toRemove = mode === "replace" ? [...customIds].filter((id) => !selected.has(id)) : [];
   const toHide = mode === "hide" ? [...hideableIds].filter((id) => !selected.has(id) && !disabledIds.has(id)) : [];
   const toShow = mode === "hide" ? [...hideableIds].filter((id) => selected.has(id) && disabledIds.has(id)) : [];
@@ -157,7 +167,7 @@ export default function FetchModelsModal({
   const newCount = fetched.filter((r) => statusOf(r.id) === "new").length;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Fetch models from provider" size="full">
+    <Modal isOpen={isOpen} onClose={onClose} title={kind === "llm" ? "Fetch models from provider" : `Fetch ${kind} models from provider`} size="full">
       <div className="flex flex-col gap-3">
         {activeConnections.length > 1 && (
           <div className="flex items-center gap-2">
@@ -216,7 +226,7 @@ export default function FetchModelsModal({
               {visible.length === 0 && <p className="p-3 text-xs text-text-muted">No matches.</p>}
             </div>
 
-            <div className="flex items-center gap-2">
+            {kind === "llm" && <div className="flex items-center gap-2">
               <label htmlFor="fetch-models-add-as" className="text-xs text-text-muted">Add new models as</label>
               <select
                 id="fetch-models-add-as"
@@ -230,11 +240,11 @@ export default function FetchModelsModal({
               {addAs === "systemone" && (
                 <span className="text-xs text-text-muted">Ticked models saved as chat are converted. Manage them under Media → System One.</span>
               )}
-            </div>
+            </div>}
 
             <fieldset className="flex flex-col gap-1.5">
               <legend className="text-xs text-text-muted mb-1">Apply as</legend>
-              {APPLY_MODES.map((m) => (
+              {APPLY_MODES.filter((m) => allowHide || m.value !== "hide").map((m) => (
                 <label key={m.value} className="flex items-start gap-2 text-sm cursor-pointer">
                   <input type="radio" name="fetch-models-mode" className="mt-1" checked={mode === m.value} onChange={() => setMode(m.value)} />
                   <span>
@@ -246,7 +256,7 @@ export default function FetchModelsModal({
             </fieldset>
 
             <p className="text-xs text-text-muted">
-              Will add {toAdd.length}{addAs === "systemone" ? " as System One" : ""}
+              Will add {toAdd.length}{saveType !== "llm" ? ` as ${saveType}` : ""}
               {mode === "replace" ? ` · delete ${toRemove.length} custom` : ""}
               {mode === "hide" ? ` · hide ${toHide.length} listed · show ${toShow.length}` : ""}
               {nothingToDo ? ` — ${IDLE_HINT[mode]}` : ""}
@@ -273,11 +283,13 @@ FetchModelsModal.propTypes = {
   onClose: PropTypes.func.isRequired,
   providerId: PropTypes.string.isRequired,
   providerStorageAlias: PropTypes.string.isRequired,
+  kind: PropTypes.string,
+  allowHide: PropTypes.bool,
   connections: PropTypes.arrayOf(PropTypes.object).isRequired,
   builtInIds: PropTypes.instanceOf(Set).isRequired,
-  hideableIds: PropTypes.instanceOf(Set).isRequired,
+  hideableIds: PropTypes.instanceOf(Set),
   customIds: PropTypes.instanceOf(Set).isRequired,
-  systemoneIds: PropTypes.instanceOf(Set).isRequired,
-  disabledIds: PropTypes.instanceOf(Set).isRequired,
+  systemoneIds: PropTypes.instanceOf(Set),
+  disabledIds: PropTypes.instanceOf(Set),
   onApply: PropTypes.func.isRequired,
 };
