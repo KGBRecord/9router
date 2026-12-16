@@ -16,6 +16,8 @@
 - **Session Limit** *(personal patch)*: per-account 5h session cap (`providerSpecificData.sessionLimitPercent`, 1-99%) for Claude and Codex OAuth connections; accounts at or above the cap are skipped until the window resets (fail-open when usage can't be read)
 
 ## Fixes
+- **System One logging** *(personal patch)*: System One calls are now recorded in Usage and Request Logs. The combo smart-router (`resolveSmartChoice`) previously saved nothing; the `/v1/systemone` handler saved usage only on success and no request detail. Both now go through `recordSystemoneCall` (success and failure), endpoint shown as `combo:smart-router` or the request path.
+- **Hide the rest** *(personal patch)*: "Add + hide the rest" only hides chat (`llm`) models, so `systemone`/`tts`/`embedding` rows (e.g. ollama `clef`) no longer vanish from their pickers.
 - **SSO**: `authMode: "sso"` (the Profile UI's "<provider> only" card) is now accepted by `getOidcRuntimeConfig`; previously every Google login bounced to `/login?error=oidc_not_configured` while the password form was hidden
 - **Login**: the `/login?error=…` query parameter is now surfaced to the user; SSO failures (denied email, invalid state, expired code) were silently swallowed before
 - **Combo contexts**: keep OpenRouter as context authority for canonical models except Codex GPT-5.5/GPT-5.6 transport-specific windows; dynamic Kiro `auto` routers remain excluded from fixed-context combos

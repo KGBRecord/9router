@@ -2,6 +2,7 @@ import { getModelInfo } from "../services/model.js";
 import { getProviderCredentials } from "../services/auth.js";
 import { checkAndRefreshToken } from "../services/tokenRefresh.js";
 import { handleSystemoneCore } from "open-sse/handlers/systemoneCore.js";
+import { recordSystemoneCall } from "./systemoneRecord.js";
 import {
   DEFAULT_SYSTEMONE_ROUTER_MODEL,
   DEFAULT_SYSTEMONE_TIMEOUT_MS,
@@ -85,6 +86,7 @@ export async function resolveSmartChoice({
       timeoutId = setTimeout(() => reject(new Error(`System One router timed out after ${timeoutMs}ms`)), timeoutMs);
     });
 
+    const startedAt = Date.now();
     const corePromise = handleSystemoneCore({
       body: systemoneBody,
       modelInfo: { provider, model },
@@ -93,19 +95,29 @@ export async function resolveSmartChoice({
       onRequestSuccess: () => {},
     });
 
+    const record = {
+      provider, model, connectionId: credentials.connectionId,
+      endpoint: "combo:smart-router", body: systemoneBody, startedAt,
+    };
+
     let result;
     try {
       result = await Promise.race([corePromise, timeoutPromise]);
+    } catch (err) {
+      recordSystemoneCall({ ...record, statusCode: 504, error: err?.message || String(err) });
+      throw err;
     } finally {
       clearTimeout(timeoutId);
     }
 
     if (!result?.success || !result.response) {
+      recordSystemoneCall({ ...record, statusCode: result?.status || 502, error: result?.error || "System One router failed" });
       log?.warn?.("COMBO", `smart-router: evaluation failed (${result?.status || "error"})`);
       return null;
     }
 
     const json = await result.response.json();
+    recordSystemoneCall({ ...record, usage: result.usage, answers: json?.answers ?? null });
     const route = parseSystemOneRouteAnswer(json);
     if (!route || !route.choice) {
       log?.warn?.("COMBO", "smart-router: response missing valid route choice");

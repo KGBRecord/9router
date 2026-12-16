@@ -14,7 +14,7 @@ import { errorResponse, unavailableResponse } from "open-sse/utils/error.js";
 import { HTTP_STATUS } from "open-sse/config/runtimeConfig.js";
 import * as log from "../utils/logger.js";
 import { checkAndRefreshToken } from "../services/tokenRefresh.js";
-import { saveRequestUsage } from "@/lib/usageDb.js";
+import { recordSystemoneCall } from "../services/systemoneRecord.js";
 
 /**
  * Handle System One (Jev) decision requests for the Next.js server.
@@ -132,6 +132,7 @@ export async function handleSystemone(request) {
 
     const refreshedCredentials = await checkAndRefreshToken(provider, credentials);
 
+    const startedAt = Date.now();
     const result = await handleSystemoneCore({
       body,
       modelInfo: { provider, model, ...(customUpstreamModelId ? { upstreamModelId: customUpstreamModelId } : {}) },
@@ -142,23 +143,15 @@ export async function handleSystemone(request) {
       }
     });
 
+    const record = { provider, model, connectionId: credentials.connectionId, apiKey, endpoint: url.pathname, body, startedAt };
+
     if (result.success) {
-      if (result.usage) {
-        saveRequestUsage({
-          provider,
-          model,
-          connectionId: credentials.connectionId,
-          apiKey,
-          endpoint: url.pathname,
-          tokens: {
-            ...result.usage,
-            total_tokens: result.usage.prompt_tokens + result.usage.completion_tokens,
-          },
-          status: "success",
-        }).catch(() => {});
-      }
+      const answers = await result.response.clone().json().then((j) => j?.answers ?? null).catch(() => null);
+      recordSystemoneCall({ ...record, usage: result.usage, answers });
       return result.response;
     }
+
+    recordSystemoneCall({ ...record, statusCode: result.status || HTTP_STATUS.BAD_GATEWAY, error: result.error });
 
     const { shouldFallback } = await markAccountUnavailable(credentials.connectionId, result.status, result.error, provider, model);
 
