@@ -2069,7 +2069,12 @@ export default function ProviderDetailPage() {
         // is the fetched list itself, which would mark every fetched model built-in.
         builtInIds={new Set(isCompatible ? [] : staticModels.map((m) => m.id))}
         // Everything the built-in list shows right now (registry + live catalog + kilo free).
-        hideableIds={new Set(isCompatible ? [] : [...staticModels, ...models, ...kiloFreeModels, ...customModels.filter((m) => m.providerAlias === providerStorageAlias && (m.kind || m.type || "llm") === "llm")].map((m) => m.id))}
+        hideableIds={new Set(isCompatible ? [] : [
+          // Chat models only: systemone / tts / embedding rows share the disabled list,
+          // and hiding them removes them from their own pickers (e.g. System One router).
+          ...[...staticModels, ...models, ...kiloFreeModels].filter((m) => { const k = getModelKind(m); return !k || k === "llm"; }),
+          ...customModels.filter((m) => m.providerAlias === providerStorageAlias && (m.kind || m.type || "llm") === "llm"),
+        ].map((m) => m.id))}
         customIds={new Set(customModels
           .filter((m) => m.providerAlias === providerStorageAlias && (m.kind || m.type || "llm") === "llm")
           .map((m) => m.id))}
