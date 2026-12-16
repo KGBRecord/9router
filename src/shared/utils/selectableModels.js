@@ -1,3 +1,4 @@
+import { isModelDisabled } from "./disabledModelKey.js";
 import { applyQoderModelNames } from "@/shared/utils/providerCustomModels";
 // Model-set resolution for dashboard callers that need "the models a user can
 // currently route to". The rules mirror ModelSelectModal's picker memo (kept in
@@ -361,7 +362,7 @@ export function buildModelGroups({
       ...(disabledModelsSafe[providerId] || []),
     ]);
     if (disabledIds.size === 0) return;
-    group.models = group.models.filter((m) => !disabledIds.has(m.id));
+    group.models = group.models.filter((m) => !isModelDisabled(disabledIds, m));
     if (group.models.length === 0) delete groups[providerId];
   });
 

@@ -9,6 +9,7 @@ import {
 } from "@/shared/constants/providers";
 import { getProviderConnections, getCombos, getCustomModels, getModelAliases } from "@/lib/localDb";
 import { getDisabledModels } from "@/lib/disabledModelsDb";
+import { disabledKey } from "@/shared/utils/disabledModelKey";
 import { getKeyAccessContext, filterModelsListForKey } from "@/sse/services/keyAccess.js";
 import { resolveKiroModels } from "open-sse/services/kiroModels.js";
 import { resolveKimchiModels } from "open-sse/services/kimchiModels.js";
@@ -430,7 +431,8 @@ export async function buildModelsList(kindFilter, options = {}) {
   } catch (e) {
     console.log("Could not fetch disabled models");
   }
-  const isDisabled = (alias, modelId) => Array.isArray(disabledByAlias[alias]) && disabledByAlias[alias].includes(modelId);
+  // kind-scoped: non-chat kinds are stored as "<kind>:<id>" (see disabledModelKey.js)
+  const isDisabled = (alias, modelId, kind = "llm") => Array.isArray(disabledByAlias[alias]) && disabledByAlias[alias].includes(disabledKey(kind, modelId));
 
   const activeConnectionByProvider = new Map();
   for (const conn of connections) {
@@ -491,7 +493,8 @@ export async function buildModelsList(kindFilter, options = {}) {
       if (!providerMatchesKinds(providerId, kindFilter)) continue;
       for (const model of providerModels) {
         if (!kindFilter.includes(modelKind(model))) continue;
-        if (isDisabled(alias, model.id) || isDisabled(providerId, model.id)) continue;
+        const mk = modelKind(model);
+        if (isDisabled(alias, model.id, mk) || isDisabled(providerId, model.id, mk)) continue;
         models.push({
           id: `${alias}/${model.id}`,
           object: "model",
@@ -652,7 +655,7 @@ export async function buildModelsList(kindFilter, options = {}) {
         // imageToText custom models stay in the LLM list (vision-capable chat models)
         const allowAsLlm = kind === "imageToText" && kindFilter.includes(LLM_KIND);
         if (!kindFilter.includes(kind) && !allowAsLlm) continue;
-        if (isDisabled(outputAlias, modelId) || isDisabled(staticAlias, modelId) || isDisabled(providerId, modelId)) continue;
+        if (isDisabled(outputAlias, modelId, kind) || isDisabled(staticAlias, modelId, kind) || isDisabled(providerId, modelId, kind)) continue;
 
         const model = {
           id: `${outputAlias}/${modelId}`,

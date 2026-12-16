@@ -9,6 +9,7 @@ import { getModelsByProviderId, getModelKind } from "@/shared/constants/models";
 import { getProviderAlias, FREE_PROVIDERS } from "@/shared/constants/providers";
 import FetchModelsModal from "../[id]/FetchModelsModal";
 import { applyFetchedModels } from "../[id]/applyFetchedModels";
+import { disabledKey, disabledIdsForKind } from "@/shared/utils/disabledModelKey";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 
 // ── ModelRow ───────────────────────────────────────────────────
@@ -209,7 +210,7 @@ export default function ModelsCard({ providerId, kindFilter, providerAliasOverri
 
   const handleEnableModel = async (modelId) => {
     try {
-      const res = await fetch(`/api/models/disabled?providerAlias=${encodeURIComponent(providerAlias)}&id=${encodeURIComponent(modelId)}`, { method: "DELETE" });
+      const res = await fetch(`/api/models/disabled?providerAlias=${encodeURIComponent(providerAlias)}&id=${encodeURIComponent(disabledKey(effectiveType, modelId))}`, { method: "DELETE" });
       if (res.ok) {
         await fetchData();
         window.dispatchEvent(new CustomEvent("customModelChanged"));
@@ -251,7 +252,8 @@ export default function ModelsCard({ providerId, kindFilter, providerAliasOverri
       && !builtInModels.some((b) => b.id === m.id)
   );
 
-  const disabledSet = new Set(disabledIds);
+  // Stored kind-scoped; expose raw ids of THIS kind only, so a chat model with the same id is untouched.
+  const disabledSet = new Set(disabledIdsForKind(disabledIds, effectiveType));
   const allDisplayModels = applyQoderModelNames(builtInModels, customModels, providerAlias);
   const displayModels = allDisplayModels.filter((m) => !disabledSet.has(m.id));
   const visibleCustomModels = myCustomModels.filter((m) => !disabledSet.has(m.id));

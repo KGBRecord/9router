@@ -1,6 +1,8 @@
 // Apply a fetched provider catalogue to the models 9router stores (custom models,
 // disabled list). Shared by the provider page (chat) and the media-provider
 // ModelsCard (image / stt / embedding / systemone ...). Callers refresh their own state.
+import { disabledKey } from "@/shared/utils/disabledModelKey";
+
 const BATCH = 10;
 
 const post = (url, body) => fetch(url, {
@@ -23,7 +25,7 @@ const inBatches = async (items, fn) => {
  * @param {string} [p.kind="llm"]   kind of the page being edited (removeCustom rows use it)
  * @param {Array}  p.add            [{ id, name, type, caps, upstreamModelId, convertFromLlm }]
  * @param {string[]} p.removeCustom custom model ids to delete (of `kind`)
- * @param {string[]} [p.hide]       ids added to the disabled list
+ * @param {string[]} [p.hide]       raw model ids to hide (stored kind-scoped via disabledKey)
  * @param {string[]} [p.show]       ids removed from the disabled list
  * @returns {Promise<string>} human summary
  */
@@ -55,11 +57,11 @@ export async function applyFetchedModels({ providerAlias, kind = "llm", add, rem
 
   let hidden = 0;
   if (hide.length > 0) {
-    const res = await post("/api/models/disabled", { providerAlias, ids: hide });
+    const res = await post("/api/models/disabled", { providerAlias, ids: hide.map((id) => disabledKey(kind, id)) });
     if (res.ok) hidden = hide.length;
   }
   const showResults = await inBatches(show, (chunk) => Promise.all(chunk.map((id) => fetch(
-    `/api/models/disabled?providerAlias=${encodeURIComponent(providerAlias)}&id=${encodeURIComponent(id)}`,
+    `/api/models/disabled?providerAlias=${encodeURIComponent(providerAlias)}&id=${encodeURIComponent(disabledKey(kind, id))}`,
     { method: "DELETE" },
   ))));
   const shown = showResults.filter((r) => r.ok).length;

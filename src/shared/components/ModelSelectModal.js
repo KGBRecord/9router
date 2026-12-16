@@ -1,5 +1,6 @@
 "use client";
 
+import { isModelDisabled } from "@/shared/utils/disabledModelKey";
 import { useState, useMemo, useEffect } from "react";
 import PropTypes from "prop-types";
 import Modal from "./Modal";
@@ -442,7 +443,7 @@ export default function ModelSelectModal({
         ...(disabledModels[providerId] || []),
       ]);
       if (disabledIds.size === 0) return;
-      group.models = group.models.filter((m) => !disabledIds.has(m.id));
+      group.models = group.models.filter((m) => !isModelDisabled(disabledIds, m, getModelKind(m)));
       if (group.models.length === 0) delete groups[providerId];
     });
 
