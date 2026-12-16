@@ -1363,7 +1363,7 @@ export default function ProviderDetailPage() {
         </button>
 
         {/* Fetch the provider's own model list and choose how to apply it */}
-        {connections.some((conn) => conn.isActive !== false) && (
+        {(isFreeNoAuth || connections.some((conn) => conn.isActive !== false)) && (
           <button
             onClick={() => setShowFetchModels(true)}
             className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-blue-500/40 px-3 py-2 text-xs text-blue-600 dark:text-blue-400 transition-colors hover:border-blue-500 hover:bg-blue-500/5 sm:w-auto"
@@ -2064,7 +2064,7 @@ export default function ProviderDetailPage() {
         onClose={() => setShowFetchModels(false)}
         providerId={providerId}
         providerStorageAlias={providerStorageAlias}
-        connections={connections}
+        connections={connections.length > 0 || !isFreeNoAuth ? connections : [{ id: `noauth:${providerId}`, name: "Public catalogue (no auth)", isActive: true }]}
         // Registry rows only: for live-catalog providers (claude, cursor, ...) `models`
         // is the fetched list itself, which would mark every fetched model built-in.
         builtInIds={new Set(isCompatible ? [] : staticModels.map((m) => m.id))}

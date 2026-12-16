@@ -671,7 +671,15 @@ function deriveModelsConfig(providerId) {
 export async function GET(request, { params }) {
   try {
     const { id } = await params;
-    const connection = await getProviderConnectionById(id);
+    // No-auth providers (opencode free, mimo-free…) have no stored connection: the
+    // dashboard passes `noauth:<provider>` and we query their public catalogue unauthenticated.
+    const noAuthProvider = id.startsWith("noauth:") ? id.slice("noauth:".length) : null;
+    if (noAuthProvider && !PROVIDERS[noAuthProvider]?.noAuth) {
+      return NextResponse.json({ error: "Provider does not support unauthenticated model listing" }, { status: 400 });
+    }
+    const connection = noAuthProvider
+      ? { id, provider: noAuthProvider, isActive: true, noAuth: true }
+      : await getProviderConnectionById(id);
 
     if (!connection) {
       return NextResponse.json({ error: "Connection not found" }, { status: 404 });
@@ -775,19 +783,19 @@ export async function GET(request, { params }) {
 
     // Get auth token
     const token = connection.providerSpecificData?.copilotToken || connection.accessToken || connection.apiKey;
-    if (!token) {
+    if (!token && !connection.noAuth) {
       return NextResponse.json({ error: "No valid token found" }, { status: 401 });
     }
 
     // Build request URL
     let url = config.url;
-    if (config.authQuery) {
+    if (token && config.authQuery) {
       url += `?${config.authQuery}=${token}`;
     }
 
     // Build headers
     const headers = { ...config.headers };
-    if (config.authHeader && !config.authQuery) {
+    if (token && config.authHeader && !config.authQuery) {
       headers[config.authHeader] = (config.authPrefix || "") + token;
     }
 
