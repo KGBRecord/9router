@@ -36,6 +36,7 @@ export default function FetchModelsModal({
   builtInIds,
   hideableIds,
   customIds,
+  systemoneIds,
   disabledIds,
   onApply,
 }) {
@@ -48,6 +49,9 @@ export default function FetchModelsModal({
   const [selected, setSelected] = useState(() => new Set());
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState("add");
+  // Kind the newly added models are stored as. "systemone" feeds the System One
+  // router picker; the provider catalogue carries no kind, so the user chooses.
+  const [addAs, setAddAs] = useState("llm");
   const [applying, setApplying] = useState(false);
   const [result, setResult] = useState("");
 
@@ -108,7 +112,7 @@ export default function FetchModelsModal({
     fetchModels(connectionId);
   }, []);
 
-  const statusOf = (id) => (builtInIds.has(id) ? "built-in" : customIds.has(id) ? "saved" : "new");
+  const statusOf = (id) => (builtInIds.has(id) ? "built-in" : systemoneIds.has(id) ? "system one" : customIds.has(id) ? "saved" : "new");
   const needle = search.trim().toLowerCase();
   const visible = fetched.filter((r) => !needle || r.id.toLowerCase().includes(needle) || String(r.name).toLowerCase().includes(needle));
 
@@ -123,7 +127,12 @@ export default function FetchModelsModal({
     return next;
   });
 
-  const toAdd = fetched.filter((r) => selected.has(r.id) && !builtInIds.has(r.id) && !customIds.has(r.id));
+  // Chat: only models not saved yet. System One: also ticked models saved as chat, which
+  // are converted (stored as systemone, chat row removed).
+  const toAdd = fetched
+    .filter((r) => selected.has(r.id) && !builtInIds.has(r.id)
+      && (addAs === "systemone" ? !systemoneIds.has(r.id) : !customIds.has(r.id) && !systemoneIds.has(r.id)))
+    .map((r) => ({ ...r, type: addAs, convertFromLlm: addAs === "systemone" && customIds.has(r.id) }));
   const toRemove = mode === "replace" ? [...customIds].filter((id) => !selected.has(id)) : [];
   const toHide = mode === "hide" ? [...hideableIds].filter((id) => !selected.has(id) && !disabledIds.has(id)) : [];
   const toShow = mode === "hide" ? [...hideableIds].filter((id) => selected.has(id) && disabledIds.has(id)) : [];
@@ -207,6 +216,22 @@ export default function FetchModelsModal({
               {visible.length === 0 && <p className="p-3 text-xs text-text-muted">No matches.</p>}
             </div>
 
+            <div className="flex items-center gap-2">
+              <label htmlFor="fetch-models-add-as" className="text-xs text-text-muted">Add new models as</label>
+              <select
+                id="fetch-models-add-as"
+                value={addAs}
+                onChange={(e) => setAddAs(e.target.value)}
+                className="px-2 py-1 text-sm border border-border rounded-lg bg-background"
+              >
+                <option value="llm">Chat / LLM</option>
+                <option value="systemone">System One (router)</option>
+              </select>
+              {addAs === "systemone" && (
+                <span className="text-xs text-text-muted">Ticked models saved as chat are converted. Manage them under Media → System One.</span>
+              )}
+            </div>
+
             <fieldset className="flex flex-col gap-1.5">
               <legend className="text-xs text-text-muted mb-1">Apply as</legend>
               {APPLY_MODES.map((m) => (
@@ -221,7 +246,7 @@ export default function FetchModelsModal({
             </fieldset>
 
             <p className="text-xs text-text-muted">
-              Will add {toAdd.length}
+              Will add {toAdd.length}{addAs === "systemone" ? " as System One" : ""}
               {mode === "replace" ? ` · delete ${toRemove.length} custom` : ""}
               {mode === "hide" ? ` · hide ${toHide.length} listed · show ${toShow.length}` : ""}
               {nothingToDo ? ` — ${IDLE_HINT[mode]}` : ""}
@@ -252,6 +277,7 @@ FetchModelsModal.propTypes = {
   builtInIds: PropTypes.instanceOf(Set).isRequired,
   hideableIds: PropTypes.instanceOf(Set).isRequired,
   customIds: PropTypes.instanceOf(Set).isRequired,
+  systemoneIds: PropTypes.instanceOf(Set).isRequired,
   disabledIds: PropTypes.instanceOf(Set).isRequired,
   onApply: PropTypes.func.isRequired,
 };

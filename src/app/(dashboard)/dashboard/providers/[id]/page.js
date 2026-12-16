@@ -610,12 +610,17 @@ export default function ProviderDetailPage() {
       const results = await Promise.all(add.slice(i, i + 10).map((m) => post("/api/models/custom", {
         providerAlias: providerStorageAlias,
         id: m.id,
-        type: "llm",
+        type: m.type || "llm",
         ...(m.name && m.name !== m.id ? { name: m.name } : {}),
-        ...(m.caps ? { caps: m.caps } : {}),
+        ...(m.caps && (m.type || "llm") === "llm" ? { caps: m.caps } : {}),
         ...(m.upstreamModelId ? { upstreamModelId: m.upstreamModelId } : {}),
       })));
       added += results.filter((r) => r.ok).length;
+      // Converted models: drop the old chat row once the typed one is saved.
+      await Promise.all(add.slice(i, i + 10).filter((m, k) => m.convertFromLlm && results[k].ok).map((m) => fetch(
+        `/api/models/custom?${new URLSearchParams({ providerAlias: providerStorageAlias, id: m.id, type: "llm" })}`,
+        { method: "DELETE" },
+      )));
     }
     for (let i = 0; i < removeCustom.length; i += 10) {
       const results = await Promise.all(removeCustom.slice(i, i + 10).map((id) => fetch(
@@ -2064,6 +2069,7 @@ export default function ProviderDetailPage() {
         onClose={() => setShowFetchModels(false)}
         providerId={providerId}
         providerStorageAlias={providerStorageAlias}
+        systemoneIds={new Set(customModels.filter((m) => m.providerAlias === providerStorageAlias && getModelKind(m) === "systemone").map((m) => m.id))}
         connections={connections.length > 0 || !isFreeNoAuth ? connections : [{ id: `noauth:${providerId}`, name: "Public catalogue (no auth)", isActive: true }]}
         // Registry rows only: for live-catalog providers (claude, cursor, ...) `models`
         // is the fetched list itself, which would mark every fetched model built-in.

@@ -16,6 +16,7 @@
 - **Session Limit** *(personal patch)*: per-account 5h session cap (`providerSpecificData.sessionLimitPercent`, 1-99%) for Claude and Codex OAuth connections; accounts at or above the cap are skipped until the window resets (fail-open when usage can't be read)
 
 ## Fixes
+- **System One models can be marked** *(personal patch)*: "Fetch from provider" always saved models as chat and skipped non-chat kinds, and Add Model had no System One type, so extra System One models (e.g. ollama `clef:*`) could never reach the combo "Select System One Router Model" picker. Fetch now has "Add new models as: Chat / System One" (ticked models saved as chat are converted) and Add Model has a System One type.
 - **Fetch models for no-auth providers** *(personal patch)*: opencode (free), mimo-free and mmf have no stored connection, so the "Fetch from provider" button never showed. It now appears for them and queries the public catalogue unauthenticated (`GET /api/providers/noauth:<provider>/models`).
 - **System One logging** *(personal patch)*: System One calls are now recorded in Usage and Request Logs. The combo smart-router (`resolveSmartChoice`) previously saved nothing; the `/v1/systemone` handler saved usage only on success and no request detail. Both now go through `recordSystemoneCall` (success and failure), endpoint shown as `combo:smart-router` or the request path.
 - **Hide the rest** *(personal patch)*: "Add + hide the rest" only hides chat (`llm`) models, so `systemone`/`tts`/`embedding` rows (e.g. ollama `clef`) no longer vanish from their pickers.
