@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Card } from "@/shared/components";
 import { getProviderAlias, isCustomEmbeddingProvider } from "@/shared/constants/providers";
-import { getModelsByProviderId, getModelKind } from "@/shared/constants/models";
+import { useKindModels, resolveSelectedModel } from "@/shared/hooks/useKindModels";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import { INPUT_TYPE_VALUES, DEFAULT_INPUT_TYPE } from "open-sse/config/embeddingParams.js";
 import { Row } from "./exampleShared";
@@ -22,9 +22,11 @@ const DEFAULT_RESPONSE_EXAMPLE = `{
 export function EmbeddingExampleCard({ providerId, customAlias }) {
   const isCustom = isCustomEmbeddingProvider(providerId);
   const providerAlias = isCustom ? (customAlias || providerId) : getProviderAlias(providerId);
-  const embeddingModels = isCustom ? [] : getModelsByProviderId(providerId).filter((m) => getModelKind(m) === "embedding");
+  const kindModels = useKindModels(providerId, "embedding");
+  const embeddingModels = isCustom ? [] : kindModels;
 
-  const [selectedModel, setSelectedModel] = useState(embeddingModels[0]?.id ?? "");
+  const [pickedModel, setSelectedModel] = useState("");
+  const selectedModel = resolveSelectedModel(embeddingModels, pickedModel);
   const selectedModelObj = embeddingModels.find((m) => m.id === selectedModel);
   // Models that declare extra params (e.g. NVIDIA's asymmetric embedding models
   // require `input_type`) — the row only shows for those.

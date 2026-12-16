@@ -3,18 +3,16 @@
 import { useState, useEffect } from "react";
 import { Card } from "@/shared/components";
 import { getProviderAlias } from "@/shared/constants/providers";
-import { getModelKind } from "@/shared/constants/models";
-import { getModelsByProviderId } from "@/shared/constants/models";
+import { useKindModels, resolveSelectedModel } from "@/shared/hooks/useKindModels";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import { Row } from "./exampleShared";
 
 export function SttExampleCard({ providerId }) {
   const providerAlias = getProviderAlias(providerId);
-  const builtinSttModels = getModelsByProviderId(providerId).filter((m) => getModelKind(m) === "stt");
-  const [customSttModels, setCustomSttModels] = useState([]);
-  const sttModels = [...builtinSttModels, ...customSttModels];
+  const sttModels = useKindModels(providerId, "stt");
 
-  const [selectedModel, setSelectedModel] = useState(builtinSttModels[0]?.id ?? "");
+  const [pickedModel, setSelectedModel] = useState("");
+  const selectedModel = resolveSelectedModel(sttModels, pickedModel);
   const selectedModelObj = sttModels.find((m) => m.id === selectedModel);
   const allowedParams = Array.isArray(selectedModelObj?.params) ? selectedModelObj.params : [];
   const responseFormats = selectedModelObj?.responseFormats || ["json", "text", "srt", "verbose_json", "vtt"];
@@ -49,22 +47,6 @@ export function SttExampleCard({ providerId }) {
       .then((r) => r.json())
       .then((d) => { if (d.publicUrl) setTunnelEndpoint(d.publicUrl); })
       .catch(() => {});
-    const loadCustom = () => {
-      fetch("/api/models/custom", { cache: "no-store" })
-        .then((r) => r.json())
-        .then((d) => {
-          const list = (d.models || []).filter((m) => getModelKind(m) === "stt" && m.providerAlias === providerAlias);
-          setCustomSttModels(list);
-        })
-        .catch(() => {});
-    };
-    loadCustom();
-    window.addEventListener("focus", loadCustom);
-    window.addEventListener("customModelChanged", loadCustom);
-    return () => {
-      window.removeEventListener("focus", loadCustom);
-      window.removeEventListener("customModelChanged", loadCustom);
-    };
   }, [providerAlias]);
 
   const endpoint = useTunnel ? tunnelEndpoint : localEndpoint;
