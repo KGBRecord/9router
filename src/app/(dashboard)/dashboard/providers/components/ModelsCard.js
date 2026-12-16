@@ -122,6 +122,7 @@ export default function ModelsCard({ providerId, kindFilter, providerAliasOverri
   const [showAddCustomModel, setShowAddCustomModel] = useState(false);
   const [showFetchModels, setShowFetchModels] = useState(false);
   const [connections, setConnections] = useState([]);
+  const [disabledIds, setDisabledIds] = useState([]);
 
   const providerAlias = providerAliasOverride || getProviderAlias(providerId);
   const effectiveType = kindFilter || "llm";
@@ -132,12 +133,16 @@ export default function ModelsCard({ providerId, kindFilter, providerAliasOverri
         fetch("/api/models/alias"),
         fetch("/api/models/custom", { cache: "no-store" }),
       ]);
+      try {
+        const disRes = await fetch(`/api/models/disabled?providerAlias=${encodeURIComponent(providerAlias)}`, { cache: "no-store" });
+        if (disRes.ok) setDisabledIds((await disRes.json()).ids || []);
+      } catch { /* disabled list is optional */ }
       const aliasData = await aliasRes.json();
       const customData = await customRes.json();
       if (aliasRes.ok) setModelAliases(aliasData.aliases || {});
       if (customRes.ok) setCustomModels(customData.models || []);
     } catch (e) { console.log("ModelsCard fetch error:", e); }
-  }, []);
+  }, [providerAlias]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -202,6 +207,16 @@ export default function ModelsCard({ providerId, kindFilter, providerAliasOverri
     return summary;
   };
 
+  const handleEnableModel = async (modelId) => {
+    try {
+      const res = await fetch(`/api/models/disabled?providerAlias=${encodeURIComponent(providerAlias)}&id=${encodeURIComponent(modelId)}`, { method: "DELETE" });
+      if (res.ok) {
+        await fetchData();
+        window.dispatchEvent(new CustomEvent("customModelChanged"));
+      }
+    } catch (e) { console.log("enable model error:", e); }
+  };
+
   const handleTestModel = async (modelId) => {
     if (testingModelId) return;
     setTestingModelId(modelId);
@@ -236,7 +251,12 @@ export default function ModelsCard({ providerId, kindFilter, providerAliasOverri
       && !builtInModels.some((b) => b.id === m.id)
   );
 
-  const displayModels = applyQoderModelNames(builtInModels, customModels, providerAlias);
+  const disabledSet = new Set(disabledIds);
+  const allDisplayModels = applyQoderModelNames(builtInModels, customModels, providerAlias);
+  const displayModels = allDisplayModels.filter((m) => !disabledSet.has(m.id));
+  const visibleCustomModels = myCustomModels.filter((m) => !disabledSet.has(m.id));
+  // Only this page's kind: the disabled list is shared per provider, so never offer other kinds' ids.
+  const disabledDisplay = [...allDisplayModels, ...myCustomModels].filter((m) => disabledSet.has(m.id));
 
   // Keyless providers (e.g. opencode free) have no stored connection: use their public catalogue.
   const isNoAuth = !!FREE_PROVIDERS[providerId]?.noAuth;
@@ -275,7 +295,7 @@ export default function ModelsCard({ providerId, kindFilter, providerAliasOverri
             );
           })}
 
-          {myCustomModels.map((model) => (
+          {visibleCustomModels.map((model) => (
             <ModelRow
               key={`${model.id}-${model.type}`}
               model={{ id: model.id, name: model.name }}
@@ -309,6 +329,25 @@ export default function ModelsCard({ providerId, kindFilter, providerAliasOverri
             </button>
           )}
         </div>
+
+        {disabledDisplay.length > 0 && (
+          <div className="w-full mt-3">
+            <p className="text-xs text-text-muted mb-2">Disabled models ({disabledDisplay.length}):</p>
+            <div className="flex flex-wrap gap-2">
+              {disabledDisplay.map((m) => (
+                <button
+                  key={m.id}
+                  onClick={() => handleEnableModel(m.id)}
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-dashed border-black/10 dark:border-white/10 text-xs text-text-muted hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-colors"
+                  title="Restore model"
+                >
+                  <span className="material-symbols-outlined text-[13px]">add</span>
+                  {m.id}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </Card>
 
       {showFetchModels && (
@@ -318,10 +357,11 @@ export default function ModelsCard({ providerId, kindFilter, providerAliasOverri
           providerId={providerId}
           providerStorageAlias={providerAlias}
           kind={effectiveType}
-          allowHide={false}
           connections={fetchConnections}
           builtInIds={new Set(builtInModels.map((m) => m.id))}
           customIds={new Set(myCustomModels.map((m) => m.id))}
+          hideableIds={new Set([...builtInModels, ...myCustomModels].map((m) => m.id))}
+          disabledIds={disabledSet}
           onApply={handleApplyFetchedModels}
         />
       )}
