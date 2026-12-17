@@ -25,7 +25,7 @@ import { dedupeTools } from "../utils/toolDeduper.js";
 import { takeRenamedToolNames } from "../utils/opencodeFingerprint.js";
 import { injectCaveman } from "../rtk/caveman.js";
 import { injectPonytail } from "../rtk/ponytail.js";
-import { injectHumanizer } from "../rtk/humanizer.js";
+import { injectHumanizer, detectBodyLanguage } from "../rtk/humanizer.js";
 import { injectCustomPrompt } from "../rtk/customPrompt.js";
 import { applyReaAllow } from "../translator/concerns/systemPrompt.js";
 import { compressMessages, formatRtkLog } from "../rtk/index.js";
@@ -151,6 +151,8 @@ export async function handleChatCore({ requestSignal, body, modelInfo, credentia
 
   // Humanizer has its own per-request opt-out, independent of the token-saver header
   const humanizerAllowed = clientRawRequest?.headers?.[HUMANIZER_HEADER]?.toLowerCase() !== "off";
+  // Language of the user's latest message, read from the source body before any translator rewrites it
+  const humanizerLanguage = humanizerAllowed && humanizerEnabled ? detectBodyLanguage(body) : null;
 
   // Cursor's translator rewrites tool_result into user text, so RTK must run on
   // the source body before translation. Every other pair translates the tool
@@ -342,8 +344,8 @@ export async function handleChatCore({ requestSignal, body, modelInfo, credentia
 
   // Humanizer: inject write-like-a-person system prompt (Built-in; independent of token savers)
   if (humanizerAllowed && humanizerEnabled && humanizerLevel) {
-    injectHumanizer(translatedBody, finalFormat, humanizerLevel);
-    xf.push(`HUMANIZER:${humanizerLevel}`);
+    const injectedLanguage = injectHumanizer(translatedBody, finalFormat, humanizerLevel, humanizerLanguage);
+    if (injectedLanguage) xf.push(`HUMANIZER:${injectedLanguage}:${humanizerLevel}`);
   }
 
   // Keep examples out of the original request, session detection and compression.

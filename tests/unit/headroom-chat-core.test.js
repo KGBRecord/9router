@@ -450,6 +450,26 @@ describe("handleChatCore Headroom diagnostics", () => {
       expect(await run({ "x-9router-token-saver": "off" })).toContain("Humanizer:");
     });
 
+    // A factory: the injector mutates the body in place, so tests must not share one.
+    const viBody = () => ({ model: "gpt-4o", stream: false, messages: [{ role: "user", content: "Mình cần viết lại email gửi sếp về tiến độ dự án tuần này nhé." }] });
+
+    it("injects the Vietnamese prompt for a Vietnamese message", async () => {
+      const out = await run({}, { body: viBody() });
+      expect(out).toContain("Humanizer tiếng Việt:");
+      expect(out).not.toContain("Humanizer: write like");
+    });
+
+    it("injects the English prompt for an English message", async () => {
+      const out = await run({});
+      expect(out).toContain("Humanizer: write like");
+      expect(out).not.toContain("Humanizer tiếng Việt:");
+    });
+
+    it("x-9router-humanizer: off also skips the Vietnamese prompt", async () => {
+      const out = await run({ "x-9router-humanizer": "off" }, { body: viBody() });
+      expect(out).not.toContain("Humanizer tiếng Việt:");
+    });
+
     it("does nothing when disabled", async () => {
       expect(await run({}, { humanizerEnabled: false })).not.toContain("Humanizer:");
     });
