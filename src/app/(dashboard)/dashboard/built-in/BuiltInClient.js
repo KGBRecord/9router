@@ -47,15 +47,7 @@ export default function BuiltInClient() {
   return (
     <div className="space-y-6 p-6">
       <Card id="humanizer">
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary">
-              edit_note
-            </span>
-            Built-in
-          </h2>
-        </div>
-        <div className="flex flex-col gap-4 pt-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div className="min-w-0 flex-1">
             <p className="font-medium">
               Humanizer{" "}
@@ -63,7 +55,7 @@ export default function BuiltInClient() {
                 href="https://github.com/blader/humanizer"
                 target="_blank"
                 rel="noreferrer"
-                className="text-xs font-normal text-primary underline hover:opacity-80"
+                className="text-sm font-normal text-primary underline hover:opacity-80"
               >
                 (blader/humanizer)
               </a>
@@ -84,7 +76,7 @@ export default function BuiltInClient() {
                       type="button"
                       aria-pressed={humanizerLevel === lvl.id}
                       onClick={() => handleLevel(lvl.id)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                      className={`min-h-11 px-4 py-2 rounded-full text-sm font-medium border transition-colors ${
                         humanizerLevel === lvl.id
                           ? "bg-primary/10 text-primary border-primary/40"
                           : "bg-transparent border-border text-text-muted hover:bg-surface-2"
@@ -95,7 +87,7 @@ export default function BuiltInClient() {
                     </button>
                   ))}
                 </div>
-                <p className="text-xs text-primary sm:text-right">
+                <p className="text-sm font-medium text-text-main sm:text-right">
                   {HUMANIZER_LEVELS.find((lvl) => lvl.id === humanizerLevel)?.desc}
                 </p>
               </div>
