@@ -55,7 +55,7 @@ export default function BuiltInClient() {
             Built-in
           </h2>
         </div>
-        <div className="flex items-center justify-between pt-2 gap-4">
+        <div className="flex flex-col gap-4 pt-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div className="min-w-0 flex-1">
             <p className="font-medium">
               Humanizer{" "}
@@ -74,10 +74,10 @@ export default function BuiltInClient() {
               to every request.
             </p>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-start justify-between gap-3 sm:shrink-0 sm:justify-end">
             {humanizerEnabled && (
-              <div className="flex flex-col items-end gap-1">
-                <div className="flex items-center gap-1.5">
+              <div className="flex min-w-0 flex-col items-start gap-1 sm:items-end">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {HUMANIZER_LEVELS.map((lvl) => (
                     <button
                       key={lvl.id}
@@ -95,15 +95,17 @@ export default function BuiltInClient() {
                     </button>
                   ))}
                 </div>
-                <p className="text-xs text-primary">
+                <p className="text-xs text-primary sm:text-right">
                   {HUMANIZER_LEVELS.find((lvl) => lvl.id === humanizerLevel)?.desc}
                 </p>
               </div>
             )}
-            <Toggle
+            <div className="shrink-0 pt-1">
+              <Toggle
               checked={humanizerEnabled}
               onChange={() => handleEnabled(!humanizerEnabled)}
-            />
+              />
+            </div>
           </div>
         </div>
       </Card>
