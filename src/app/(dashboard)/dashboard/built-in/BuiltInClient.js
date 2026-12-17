@@ -52,16 +52,17 @@ export default function BuiltInClient() {
             <p className="font-medium">
               Humanizer{" "}
               <a
-                href="https://github.com/blader/humanizer"
+                href="https://github.com/KGBRecord/humanizer"
                 target="_blank"
                 rel="noreferrer"
                 className="text-sm font-normal text-primary underline hover:opacity-80"
               >
-                (blader/humanizer)
+                (KGBRecord/humanizer)
               </a>
             </p>
             <p className="text-sm text-text-muted">
-              System prompt that makes replies read like a person wrote them. Edits
+              System prompt that makes replies read like a person wrote them. Follows
+              the language of your latest message (English or Vietnamese). Edits
               style only, not meaning; not an AI-detector bypass. Adds input tokens
               to every request.
             </p>

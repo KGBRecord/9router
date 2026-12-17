@@ -567,6 +567,8 @@ Set `X-9Router-Token-Saver: off` to bypass all token savers for one chat request
 
 Set `X-9Router-Humanizer: off` to skip the Humanizer prompt (Dashboard → Built-in) for one chat request. It is independent of the Token-Saver header.
 
+**Humanizer** (Dashboard → Built-in) adds a short system prompt so replies read like a person wrote them. It follows the language of the latest user message: Vietnamese text gets the Vietnamese prompt, everything else the English one (unaccented Vietnamese counts as English). Lite and Full levels apply to both. Per-provider Force ON/OFF lives in the provider page's override card. The prompts come from [KGBRecord/humanizer](https://github.com/KGBRecord/humanizer), which joins `blader/humanizer`, `anhnx000/viet-nhu-nguoi` and `longhang2004/vietnamese-humanizer` (all MIT). They are copied into `open-sse/rtk/humanizerPrompts.js` and never fetched at run time. To refresh them from a local checkout: `npm run humanizer:sync` (reads `$HUMANIZER_DIR`, default `../humanizer`).
+
 > ⚙️ = personal patch (local customization, not part of an official 9Router release).
 
 <details>

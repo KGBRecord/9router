@@ -17,6 +17,7 @@
     "build:bun": "bun --bun next build --webpack",
     "start:bun": "bun ./.next/standalone/custom-server.js",
     "icons:subset": "node scripts/build-icon-font.mjs",
+    "humanizer:sync": "node scripts/syncHumanizerPrompts.mjs",
     "cli:pack": "npm --prefix cli run pack:cli",
     "cli:publish": "npm --prefix cli run publish:cli"
   },
