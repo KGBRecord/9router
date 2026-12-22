@@ -807,6 +807,7 @@ admin@example.com
 - Cost estimation and spending trends
 - Monthly reports and insights
 - Optimize your AI spending
+- [Retrieve per-key usage with the dashboard API](docs/usage-by-key.md)
 
 > **💡 IMPORTANT - Understanding Dashboard Costs:**
 >
