@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { applyCloaking, cloakClaudeTools, decloakStreamChunk } from "../../open-sse/utils/claudeCloaking.js";
+import { applyCloaking, cloakClaudeTools, decloakStreamChunk, stripNonClaudeEnvFields } from "../../open-sse/utils/claudeCloaking.js";
 import { CLAUDE_TOOL_SUFFIX } from "../../open-sse/config/appConstants.js";
 
 it("advertises a Claude Code version accepted by Fable 5.1", () => {
@@ -179,5 +179,33 @@ describe("decloakStreamChunk", () => {
     expect(decloakStreamChunk(toolUseStart("run_code" + CLAUDE_TOOL_SUFFIX), null).content_block.name).toBe("run_code");
     expect(decloakStreamChunk(toolUseStart("run_code" + CLAUDE_TOOL_SUFFIX), new Map()).content_block.name).toBe("run_code");
     expect(decloakStreamChunk(toolUseStart("uncloaked_tool"), null).content_block.name).toBe("uncloaked_tool");
+  });
+});
+
+describe("stripNonClaudeEnvFields (decolua/9router#6119)", () => {
+  const env = (extra) => ({
+    system: [
+      { type: "text", text: "You are opencode, an interactive CLI tool" },
+      { type: "text", text: `Here is some useful information about the environment you are running in:\n<env>\n  Working directory: /tmp\n${extra}  Platform: linux\n</env>`, cache_control: { type: "ephemeral" } },
+      { type: "text", text: "Workspace root folder: not an env block" },
+    ],
+    messages: [],
+  });
+
+  it("drops only the Workspace root folder line and keeps the block metadata", () => {
+    const out = stripNonClaudeEnvFields(env("  Workspace root folder: /tmp\n  Is directory a git repo: no\n"));
+    expect(out.system[1].text).toBe("Here is some useful information about the environment you are running in:\n<env>\n  Working directory: /tmp\n  Is directory a git repo: no\n  Platform: linux\n</env>");
+    expect(out.system[1].cache_control).toEqual({ type: "ephemeral" });
+    expect(out.system[2].text).toBe("Workspace root folder: not an env block");
+  });
+
+  it("leaves a block without Claude Code's env heading alone", () => {
+    const body = { system: "Workspace root folder: /tmp\n" };
+    expect(stripNonClaudeEnvFields(body).system).toBe(body.system);
+  });
+
+  it("handles a string system", () => {
+    const body = { system: "Here is some useful information about the environment:\nWorkspace root folder: /tmp\nPlatform: linux" };
+    expect(stripNonClaudeEnvFields(body).system).toBe("Here is some useful information about the environment:\nPlatform: linux");
   });
 });

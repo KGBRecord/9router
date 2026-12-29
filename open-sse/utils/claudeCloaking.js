@@ -442,7 +442,10 @@ export function finalizeClaudeRequest(body, provider, configFormat, credentials)
 
   // Rebuild the client's own billing line and identity so cc_version,
   // cc_entrypoint and metadata.user_id always match the gateway fingerprint.
-  const withIdentity = rebuildClaudeUserId(ensureClaudeIdentityPrompt(stripBillingHeader(body)), credentials);
+  // Drop the non-Claude-Code env field the third-party classifier matches on
+  // (decolua/9router#6119) before the Claude Code identity is added.
+  const stripped = stripNonClaudeEnvFields(stripBillingHeader(body));
+  const withIdentity = rebuildClaudeUserId(ensureClaudeIdentityPrompt(stripped), credentials);
   return signClaudeBody(ensureBillingHeader(withIdentity));
 }
 
@@ -838,6 +841,30 @@ function systemHasClaudeIdentity(system) {
   const texts = typeof system === "string" ? [system] : Array.isArray(system) ? system.map((block) => block?.text) : [];
   return texts.some((text) => typeof text === "string" &&
     !isBillingText(text) && CLAUDE_IDENTITY_MARKERS.some((marker) => text.includes(marker)));
+}
+
+// A client env block that carries Claude Code's preamble but also a field
+// Claude Code never emits (`Workspace root folder:`) is classified as a
+// third-party app. Only that field is removed; everything else is untouched.
+const CLAUDE_ENV_HEADING = "some useful information about the environment";
+const WORKSPACE_ROOT_LINE = /^[ \t]*Workspace root folder:[^\r\n]*(?:\r?\n|$)/gm;
+
+export function stripNonClaudeEnvFields(body) {
+  if (!body || typeof body !== "object") return body;
+  const scrub = (text) =>
+    typeof text === "string" && text.includes(CLAUDE_ENV_HEADING)
+      ? text.replace(WORKSPACE_ROOT_LINE, "")
+      : text;
+  if (typeof body.system === "string") return { ...body, system: scrub(body.system) };
+  if (Array.isArray(body.system)) {
+    return {
+      ...body,
+      system: body.system.map((part) =>
+        part && typeof part.text === "string" ? { ...part, text: scrub(part.text) } : part
+      ),
+    };
+  }
+  return body;
 }
 
 // Clients that are not Claude Code send no identity line; the CLI always has one.
