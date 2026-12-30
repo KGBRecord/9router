@@ -45,10 +45,10 @@ describe("oc/deepseek-v4.1-flash-free reasoning levels", () => {
     for (const level of LEVELS) expect(effortOnWire(level)).toBe(level);
   });
 
-  it("collapses the levels the model does not serve", () => {
+  it("maps minimal to low and forwards the rest", () => {
     expect(effortOnWire("minimal")).toBe("low");
-    expect(effortOnWire("medium")).toBe("high");
-    expect(effortOnWire("xhigh")).toBe("max");
+    expect(effortOnWire("medium")).toBe("medium");
+    expect(effortOnWire("xhigh")).toBe("xhigh");
   });
 
   it("keeps thinking disable working (no effort on the wire)", () => {
@@ -58,8 +58,8 @@ describe("oc/deepseek-v4.1-flash-free reasoning levels", () => {
     expect(body.thinking).toEqual({ type: "disabled" });
   });
 
-  it("keeps the DeepSeek-API collapse for models whose declared set has no low", () => {
-    expect(effortOnWire("low", { model: "deepseek-v4-pro", provider: "deepseek" })).toBe("high");
+  it("forwards low even when the declared set has no low", () => {
+    expect(effortOnWire("low", { model: "deepseek-v4-pro", provider: "deepseek" })).toBe("low");
   });
 
   it("keeps the max→high clamp for backends that reject max", () => {

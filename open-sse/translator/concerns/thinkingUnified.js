@@ -134,6 +134,8 @@ const isOpenAICompatibleNode = (provider) => String(provider || "").startsWith("
 
 function resolveFormat(targetFormat, model, provider) {
   if (targetFormat === "commandcode") return "commandcode";
+  // Ollama's native /api/chat reads only the top-level `think` field.
+  if (targetFormat === "ollama") return "ollama";
   // A multi-endpoint provider can declare, per transports[] entry, the thinking shape that
   // endpoint accepts. It wins over the model's thinkingFormat, which describes the Chat wire:
   // strict /responses upstreams (Meta, OpenCode Go) reject Chat-shaped reasoning_effort /
@@ -263,6 +265,7 @@ function stripAll(body) {
   delete body.reasoning;
   delete body.thinkingConfig;
   delete body.enable_thinking;
+  delete body.think;
   delete body.thinking_budget;
   delete body.output_config;
   if (body.generationConfig) delete body.generationConfig.thinkingConfig;
@@ -386,17 +389,18 @@ function applyFormat(fmt, body, cfg, caps, supportedLevels, display, model = "",
       body.thinking = budgetPassthrough && cfg.mode === "budget" && Number.isFinite(cfg.budget) && cfg.budget > 0
         ? { type: "enabled", budget_tokens: cfg.budget }
         : { type: "enabled" };
-      // DeepSeek's own API collapses low/medium→high and xhigh/max→max, so the wire
-      // stays on {high,max} for it. The declared levels win where they disagree:
-      // zen's free deepseek-v4.1-flash publishes low|high|max and its upstream takes
-      // the level verbatim, so collapsing "low" would make that level unreachable.
-      // Some backends (mimo v2.5-pro/v2.6 on opencode-go, probed live) 400 on "max"
-      // — clamp to high when the declared levels exclude it.
+      // Forward the chosen level as-is; DeepSeek remaps on its side. "minimal" is not
+      // in its enum, and some backends (mimo on opencode-go) 400 on "max"/"xhigh".
       const level = toLevel(eff);
-      const want = level === "xhigh" || level === "max" ? "max"
-        : (level === "low" || level === "minimal") && supportedLevels?.includes("low") ? "low"
-        : "high";
-      body.reasoning_effort = want === "max" && supportedLevels && !supportedLevels.includes("max") ? "high" : want;
+      const want = level === "minimal" ? "low" : level === "auto" ? "high" : level;
+      body.reasoning_effort = (want === "max" || want === "xhigh") && supportedLevels && !supportedLevels.includes("max") ? "high" : want;
+      break;
+    }
+    case "ollama": {
+      if (none && canDisable) { body.think = false; break; }
+      // think: bool | low | medium | high | max
+      const level = toLevel(eff);
+      body.think = level === "auto" ? true : level === "minimal" ? "low" : level === "xhigh" ? "max" : level;
       break;
     }
     case "kimi": {
