@@ -714,7 +714,7 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], cop
                 type="button"
                 onClick={() => onSetStrategy({ vision: strategy.vision === undefined ? true : strategy.vision ? false : undefined })}
                 className="shrink-0 rounded border border-border/70 px-1.5 text-[10px] text-text-muted hover:border-primary/50 hover:text-primary"
-                title="Manual vision mark reported by /v1/models. Click to cycle Auto, On, Off"
+                title="Click to cycle Auto, On, Off. On: images go to Vision Adapter before any member that cannot read them"
               >
                 Vision: {strategy.vision === undefined ? "Auto" : strategy.vision ? "On" : "Off"}
               </button>

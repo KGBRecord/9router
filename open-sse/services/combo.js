@@ -376,6 +376,7 @@ export async function handleComboChat({
   comboStrategy,
   comboStickyLimit = 1,
   autoSwitch = true,
+  visionFallback = [],
   exhaustiveFallback = false,
   comboLookup = null,
   capabilityRank = null,
@@ -470,6 +471,10 @@ export async function handleComboChat({
     // Apply rotation strategy if enabled
     rotatedModels = getRotatedModels(models, comboName, comboStrategy, comboStickyLimit);
   }
+
+  // Appended after routing so the strategy/router never picks them first; the
+  // capability sort below then places them ahead of members that can't read images.
+  if (visionFallback.length) rotatedModels = [...rotatedModels, ...visionFallback];
 
   let rank = null;
   // Auto-switch: float models that satisfy the request's required capabilities to the front.

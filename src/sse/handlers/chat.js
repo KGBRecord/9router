@@ -21,7 +21,7 @@ import { classifyClaudeError } from "open-sse/utils/claudeCloaking.js";
 import { upstreamResponseHeaders } from "open-sse/utils/upstreamHeaders.js";
 import { handleComboChat, handleFusionChat, detectRequiredCapabilities } from "open-sse/services/combo.js";
 import {
-  augmentModelsWithCapacityAdapter, withCapacityAdapterStripping, getActiveAdapterStrategy,
+  augmentModelsWithCapacityAdapter, withCapacityAdapterStripping, getActiveAdapterStrategy, getVisionFallbackModels,
   createCapabilityRanker, CAPABILITY_TIER,
 } from "open-sse/services/capacityAdapter.js";
 import { handleBypassRequest } from "open-sse/utils/bypassHandler.js";
@@ -254,11 +254,17 @@ async function handleChatCombo(body, modelStr, comboModels, context) {
   const augmented = augmentModelsWithCapacityAdapter(members, required, settings, capabilityRank);
   // The outer key grants original members only; adapter additions still need explicit access.
   const models = await filterAdapterModels(keyAccess, augmented, members);
-  const adapterAdded = models.filter((m) => !members.includes(m));
+  // A combo marked "Vision: On" keeps that promise for its nested combos too.
+  const promisesVision = required.has("vision") && comboCfg.vision === true && !context.visionPromised;
+  const visionFallback = promisesVision
+    ? await filterAdapterModels(keyAccess, getVisionFallbackModels(models, settings), [])
+    : [];
+  if (promisesVision) child.visionPromised = true;
+  const adapterAdded = [...models.filter((m) => !members.includes(m)), ...visionFallback];
   const comboStickyLimit = settings.comboStickyRoundRobinLimit;
   log.info("CHAT", `Combo "${modelStr}" with ${models.length} models (strategy: ${comboStrategy}, sticky: ${comboStickyLimit})`);
   return handleComboChat({
-    body, models, comboLookup, capabilityRank, deferUnsupported,
+    body, models, comboLookup, capabilityRank, deferUnsupported, visionFallback,
     handleSingleModel: withCapacityAdapterStripping(
       (b, m, defer) => handleSingleModelChat(b, m, defer ? { ...child, deferUnsupported: defer } : child),
       adapterAdded

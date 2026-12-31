@@ -124,6 +124,14 @@ export function augmentModelsWithCapacityAdapter(models, requiredCapabilities, s
   return pool.length ? [...pool, ...models] : models;
 }
 
+// Backups for a combo marked "Vision: On": readable vision-pool models it doesn't already list.
+export function getVisionFallbackModels(models, settings) {
+  const { enabled, models: pool } = getCapacityAdapterConfig("vision", settings);
+  if (!enabled) return [];
+  const rank = createCapabilityRanker(new Set(["vision"]));
+  return pool.filter((m) => !models.includes(m) && rank(m) !== CAPABILITY_TIER.UNSUPPORTED);
+}
+
 const CHARS_PER_TOKEN = 4; // rough estimate; avoids pulling in a tokenizer dependency
 const HEAD_KEEP = 6;      // messages after system kept verbatim before dropping the middle
 
