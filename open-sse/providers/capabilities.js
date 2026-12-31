@@ -952,14 +952,20 @@ export const PATTERN_CAPABILITIES = [
  * @param {number} [_depth] internal recursion depth guard
  * @returns {object|null} full capabilities object, or null for empty input
  */
-export function aggregateComboCapabilities(comboModels, comboLookup = null, resolveCaps = null, _depth = 0) {
+// Manual per-combo vision mark (comboStrategies.<name>.vision); unset = auto.
+export function applyVisionMark(caps, strategy) {
+  return caps && typeof strategy?.vision === "boolean" ? { ...caps, vision: strategy.vision } : caps;
+}
+
+export function aggregateComboCapabilities(comboModels, comboLookup = null, resolveCaps = null, _depth = 0, marks = null) {
   if (!comboModels?.length || _depth > 6) return null;
   const allCaps = comboModels.map((fullId) => {
     // Nested combo: bare name (no slash) that exists in the lookup — recurse
     if (!fullId.includes("/") && comboLookup?.[fullId]) {
-      return aggregateComboCapabilities(comboLookup[fullId], comboLookup, resolveCaps, _depth + 1)
+      const nested = aggregateComboCapabilities(comboLookup[fullId], comboLookup, resolveCaps, _depth + 1, marks)
           ?? resolveCaps?.(fullId)
           ?? getCapabilitiesForModel(null, fullId);
+      return applyVisionMark(nested, marks?.[fullId]);
     }
     const slash = fullId.indexOf("/");
     const provider = slash === -1 ? null : fullId.slice(0, slash);

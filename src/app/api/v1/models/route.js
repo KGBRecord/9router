@@ -7,7 +7,7 @@ import {
   isAnthropicCompatibleProvider,
   isOpenAICompatibleProvider,
 } from "@/shared/constants/providers";
-import { getProviderConnections, getCombos, getCustomModels, getModelAliases } from "@/lib/localDb";
+import { getProviderConnections, getCombos, getCustomModels, getModelAliases, getSettings } from "@/lib/localDb";
 import { readProviderCatalogs } from "@/lib/db/repos/connectionsRepo.js";
 import { activeCatalogProviders, catalogModelsByProvider, selectCatalogAccount, supportsLiveCatalog } from "@/shared/utils/selectableModels";
 import { getDisabledModels } from "@/lib/disabledModelsDb";
@@ -27,30 +27,13 @@ import { resolveCodeBuddyModels } from "open-sse/services/codebuddyModels.js";
 import { installCodeBuddyMetadataSource } from "open-sse/providers/codebuddyMetadataOverride.js";
 import { updateProviderCredentials } from "@/sse/services/tokenRefresh";
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
-import { capabilitiesFromServiceKind, getCapabilitiesForModel, aggregateComboCapabilities } from "open-sse/providers/capabilities.js";
+import { capabilitiesFromServiceKind, getCapabilitiesForModel, aggregateComboCapabilities, applyVisionMark } from "open-sse/providers/capabilities.js";
 import { getThinkingLevels } from "open-sse/providers/thinkingLevels.js";
 import { parseModel } from "open-sse/services/model.js";
 
-// Resolve a combo's effective context length.
-// 1. Use stored override if user set one.
-// 2. Otherwise take the smallest contextWindow across member models.
-//    Models that cannot be parsed or have no known context default to Infinity
-//    so they don't drag the min down.
+// Manual context length set on the combo; otherwise comboSeatLimits decides.
 function resolveComboContextLength(combo) {
-  if (typeof combo?.contextLength === "number" && Number.isFinite(combo.contextLength) && combo.contextLength > 0) {
-    return combo.contextLength;
-  }
-  const models = Array.isArray(combo?.models) ? combo.models : [];
-  const lengths = models
-    .map((m) => {
-      const parsed = parseModel(m);
-      const provider = parsed.provider || "";
-      const model = parsed.model || m;
-      const caps = getCapabilitiesForModel(provider, model);
-      return caps?.contextWindow;
-    })
-    .filter((len) => typeof len === "number" && Number.isFinite(len) && len > 0);
-  return lengths.length ? Math.min(...lengths) : null;
+  return Number.isFinite(combo?.contextLength) && combo.contextLength > 0 ? combo.contextLength : null;
 }
 import { getAzureDeploymentPool } from "open-sse/providers/azureDeployment.js";
 
@@ -535,6 +518,13 @@ export async function buildModelsList(kindFilter, options = {}) {
   // Lookup map so aggregateComboCapabilities can recursively resolve nested combos
   const comboByName = Object.fromEntries(combos.map((c) => [c.name, c.models]));
 
+  let marks = {};
+  try {
+    marks = (await getSettings())?.comboStrategies || {};
+  } catch {
+    // marks are optional; the list must still be served without them
+  }
+
   // Combos first (filtered by kind). Web combos expose `kind` so AI knows search vs fetch.
   for (const combo of combos) {
     if (!comboMatchesKinds(combo, kindFilter)) continue;
@@ -546,8 +536,8 @@ export async function buildModelsList(kindFilter, options = {}) {
     if (combo.kind === "webSearch" || combo.kind === "webFetch") {
       entry.kind = combo.kind;
     } else {
-      const comboCaps = aggregateComboCapabilities(combo.models, comboByName, comboSeatCapabilities);
-      if (comboCaps) entry.capabilities = comboCaps;
+      const comboCaps = aggregateComboCapabilities(combo.models, comboByName, comboSeatCapabilities, 0, marks);
+      if (comboCaps) entry.capabilities = applyVisionMark(comboCaps, marks[combo.name]);
       // Any seat can serve the request, so the only window a combo can promise is
       // its smallest. Combo entries were the only models on this endpoint that
       // published no limits at all, which leaves a client to guess from the name —

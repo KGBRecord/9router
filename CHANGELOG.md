@@ -4,6 +4,7 @@
 > no version bump. Cherry-pick if useful; safe to drop when rebasing onto upstream.
 
 ## Features
+- **Combo vision mark** *(personal patch)*: each combo has a `Vision: Auto / On / Off` button; the choice (`comboStrategies.<combo>.vision`) is what `/v1/models` and the Combos page report, and it carries into parent combos. Routing still checks each member model. Combo cards also show capability icons next to the name.
 - **Fetch models on media providers** *(personal patch)*: the Models card on Media → <kind> → <provider> (image, stt, embedding, system one…) now has the same "Fetch from provider" button and modal; models are saved under the page's kind, with all three modes incl. "Add + hide the rest" (hides only that page's kind). The card gets a restorable "Disabled models" list. Keyless providers use their public catalogue. Apply logic moved to a shared `applyFetchedModels` helper.
 - **Fetch models from provider** *(personal patch)*: every provider with an active connection gets a "Fetch from provider" button (Dashboard → Providers → <provider>) that pulls the provider's own model list and lets you pick what to apply — add selected, sync the custom list (delete unticked custom models), or add + hide built-ins the provider no longer lists. `GET /api/providers/[id]/models` now derives `<baseUrl>/models` from the registry for providers without a hand-written entry.
 - **Change Log** *(personal patch)*: the dashboard modal reads this fork's own `CHANGELOG.md` via `GET /api/changelog` (falls back to the upstream raw URL) so personal-patch entries are visible; it used to fetch `decolua/9router` and could never show them
@@ -17,6 +18,7 @@
 - **Session Limit** *(personal patch)*: per-account 5h session cap (`providerSpecificData.sessionLimitPercent`, 1-99%) for Claude and Codex OAuth connections; accounts at or above the cap are skipped until the window resets (fail-open when usage can't be read)
 
 ## Fixes
+- **Nested combo context length** *(personal patch)*: `/v1/models` no longer overwrites the computed window of a nested or UI-alias combo with a generic default.
 - **Thinking effort is sent as chosen** *(personal patch)*: DeepSeek-format models no longer rewrite `medium` to `high` or `xhigh` to `max`, and Ollama requests now carry the native `think` field (`xhigh` → `max`) instead of fields `/api/chat` ignores.
 - **Claude OAuth + opencode 400** *(personal patch, upstream #6119)*: an env block that carries Claude Code's `Here is some useful information about the environment` preamble plus `Workspace root folder:` is classified as a third-party app (`Third-party apps now draw from your extra usage`). `finalizeClaudeRequest` now strips that one line before the Claude Code identity is added; the other env fields and block metadata stay.
 - **Media Example card matches the Models card** *(personal patch)*: the Example model dropdown (Generic/image/System One, Embedding, STT) only listed registry models, so models added or fetched later were missing and hidden ones still showed. It now uses the same list as the Models card (registry + saved custom, minus hidden) and refreshes when that card changes.

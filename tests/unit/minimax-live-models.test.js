@@ -7,6 +7,12 @@ vi.mock("@/lib/localDb", () => ({
   getCustomModels: async () => [],
   getModelAliases: async () => ({}),
 }));
+vi.mock("@/lib/db/repos/connectionsRepo.js", () => ({
+  getProviderConnections: async () => [db.connection],
+  readProviderCatalogs: async () => new Map(),
+  saveProviderCatalog: async () => true,
+  listCatalogProviders: async () => [],
+}));
 vi.mock("@/lib/disabledModelsDb", () => ({ getDisabledModels: async () => ({}) }));
 vi.mock("@/models", () => ({ getProviderConnectionById: async () => db.connection }));
 
@@ -19,6 +25,7 @@ const ANTHROPIC = "https://api.minimax.io/anthropic/v1/models";
 const connection = (id) => ({ id, provider: "minimax", apiKey: `fixture-${id}`, isActive: true });
 
 afterEach(() => {
+  for (const map of [globalThis.__routerCatalogPool?.retryAfter, globalThis.__routerCatalogPool?.syncedAt]) map?.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });

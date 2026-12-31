@@ -4,6 +4,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
+// No saved catalog: every case must reach the stubbed upstream.
+vi.mock("@/lib/db/repos/connectionsRepo.js", async (importOriginal) => ({
+  ...await importOriginal(),
+  readProviderCatalogs: async () => new Map(),
+}));
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 
 // Transport stub BELOW resolveZedModels: proxyAwareFetch captures the native
@@ -66,6 +72,8 @@ stub.catalog = {
 };
 
 beforeEach(() => {
+  // Catalog sync state is process-wide; each case starts clean.
+  for (const map of [globalThis.__routerCatalogPool?.retryAfter, globalThis.__routerCatalogPool?.syncedAt]) map?.clear();
   stub.mode = "ok";
   stub.calls.length = 0;
 });

@@ -9,7 +9,7 @@ import { restrictToVerticalAxis, restrictToParentElement } from "@dnd-kit/modifi
 import { Card, Button, Modal, Input, CardSkeleton, ModelSelectModal, ConfirmModal, CapacityBadges, Select, Toggle, Badge, SmartPolicyModal } from "@/shared/components";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import { useModelCaps } from "@/shared/hooks/useModelCaps";
-import { aggregateComboCapabilities } from "open-sse/providers/capabilities.js";
+import { aggregateComboCapabilities, applyVisionMark } from "open-sse/providers/capabilities.js";
 import { resolveProviderId, AI_PROVIDERS } from "@/shared/constants/providers";
 import { translate } from "@/i18n/runtime";
 
@@ -346,7 +346,8 @@ export default function CombosPage() {
       const next = { ...(updated[comboName] || {}), ...patch };
       // Prune to keep settings clean: default fallback with no extras = no entry.
       if (!next.fallbackStrategy || next.fallbackStrategy === "fallback") {
-        delete updated[comboName];
+        if (typeof next.vision === "boolean") updated[comboName] = { vision: next.vision };
+        else delete updated[comboName];
       } else {
         updated[comboName] = next;
       }
@@ -364,7 +365,9 @@ export default function CombosPage() {
       const updated = { ...comboStrategies };
       for (const combo of selectedCombos) {
         if (!strategy || strategy === "fallback") {
-          delete updated[combo.name];
+          const vision = updated[combo.name]?.vision;
+          if (typeof vision === "boolean") updated[combo.name] = { vision };
+          else delete updated[combo.name];
         } else {
           updated[combo.name] = {
             ...(updated[combo.name] || {}),
@@ -575,6 +578,7 @@ export default function CombosPage() {
                   combo={combo}
                   getCaps={getCaps}
                   comboByName={comboByName}
+                  marks={comboStrategies}
                   activeProviders={activeProviders}
                   copied={copied}
                   onCopy={copy}
@@ -667,7 +671,7 @@ function getRouterModelStatus(routerModel, activeProviders) {
   return { ready: false, label: "Not configured", providerId };
 }
 
-function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], copied, onCopy, onEdit, onDelete, strategy = {}, onSetStrategy, selected = false, onToggleSelect }) {
+function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], copied, onCopy, onEdit, onDelete, strategy = {}, onSetStrategy, selected = false, onToggleSelect, marks = {} }) {
   const [showJudgeSelect, setShowJudgeSelect] = useState(false);
   const [showRouterSelect, setShowRouterSelect] = useState(false);
   const [showPolicyModal, setShowPolicyModal] = useState(false);
@@ -679,7 +683,10 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], cop
   // The synced catalog is server-only, so resolving here would fall back to the
   // generic patterns and under-report the limits. getCaps carries the server's
   // answer for /api/models.
-  const comboCaps = aggregateComboCapabilities(combo.models, comboByName, getCaps);
+  const comboCaps = applyVisionMark(
+    aggregateComboCapabilities(combo.models, comboByName, getCaps, 0, marks),
+    strategy,
+  );
   const describedCount = combo.models.filter((m) => typeof strategy.criteria?.[m] === "string" && strategy.criteria[m].trim()).length;
 
   return (
@@ -700,7 +707,18 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], cop
             <span className="material-symbols-outlined text-primary text-[18px]">layers</span>
           </div>
           <div className="min-w-0 flex-1">
-            <code className="block truncate font-mono text-sm font-medium">{combo.name}</code>
+            <div className="flex min-w-0 items-center gap-1">
+              <code className="truncate font-mono text-sm font-medium">{combo.name}</code>
+              <CapacityBadges caps={comboCaps} />
+              <button
+                type="button"
+                onClick={() => onSetStrategy({ vision: strategy.vision === undefined ? true : strategy.vision ? false : undefined })}
+                className="shrink-0 rounded border border-border/70 px-1.5 text-[10px] text-text-muted hover:border-primary/50 hover:text-primary"
+                title="Manual vision mark reported by /v1/models. Click to cycle Auto, On, Off"
+              >
+                Vision: {strategy.vision === undefined ? "Auto" : strategy.vision ? "On" : "Off"}
+              </button>
+            </div>
             <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1">
               {combo.models.length === 0 ? (
                 <span className="text-xs text-text-muted italic">No models</span>
@@ -710,7 +728,7 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], cop
                     <span>{model}</span>
                     <CapacityBadges caps={
                       comboByName[model]
-                        ? aggregateComboCapabilities(comboByName[model], comboByName, getCaps)
+                        ? applyVisionMark(aggregateComboCapabilities(comboByName[model], comboByName, getCaps, 0, marks), marks[model])
                         : getCaps?.(model)
                     } />
                   </code>
