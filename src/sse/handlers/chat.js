@@ -13,7 +13,8 @@ import { getSettings } from "@/lib/localDb";
 import { getCombos } from "@/lib/db/index.js";
 import { getModelInfo, getComboModels } from "../services/model.js";
 import { handleChatCore } from "open-sse/handlers/chatCore.js";
-import { DEFAULT_HEADROOM_URL } from "@/lib/headroom/detect";
+import { fetch as directFetch } from "undici";
+import { approvedHeadroomUrl } from "@/lib/db/repos/settingsRepo.js";
 import { getTransform as getPxpipeTransform } from "@/lib/pxpipe/loader.js";
 import { appendPxpipeEvent } from "@/lib/pxpipe/events.js";
 import { errorResponse, unavailableResponse } from "open-sse/utils/error.js";
@@ -360,6 +361,7 @@ async function handleSingleModelChat(body, modelStr, context, requestedModel = n
     const tokenSaverStrategy = (chatSettings.tokenSaverStrategies || {})[provider] || {};
     const rtkEnabled = tokenSaverStrategy.rtk !== undefined ? tokenSaverStrategy.rtk : !!chatSettings.rtkEnabled;
     const headroomEnabled = tokenSaverStrategy.headroom !== undefined ? tokenSaverStrategy.headroom : !!chatSettings.headroomEnabled;
+    const headroomUrl = headroomEnabled ? await approvedHeadroomUrl(chatSettings.headroomUrl) : null;
     const cavemanEnabled = tokenSaverStrategy.caveman !== undefined ? tokenSaverStrategy.caveman : !!chatSettings.cavemanEnabled;
     const ponytailEnabled = tokenSaverStrategy.ponytail !== undefined ? tokenSaverStrategy.ponytail : !!chatSettings.ponytailEnabled;
     const humanizerEnabled = tokenSaverStrategy.humanizer !== undefined ? tokenSaverStrategy.humanizer : !!chatSettings.humanizerEnabled;
@@ -378,8 +380,9 @@ async function handleSingleModelChat(body, modelStr, context, requestedModel = n
       apiKey,
       ccFilterNaming: !!chatSettings.ccFilterNaming,
       rtkEnabled,
-      headroomEnabled,
-      headroomUrl: chatSettings.headroomUrl || DEFAULT_HEADROOM_URL,
+      headroomEnabled: !!headroomUrl,
+      headroomUrl,
+      headroomFetch: directFetch,
       headroomCompressUserMessages: !!chatSettings.headroomCompressUserMessages,
       headroomTimeoutMs: chatSettings.headroomTimeoutMs,
       cavemanEnabled,

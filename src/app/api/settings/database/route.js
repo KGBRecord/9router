@@ -2,19 +2,17 @@ import { NextResponse } from "next/server";
 import { exportDb, getSettings, importDb } from "@/lib/localDb";
 import { applyOutboundProxyEnv } from "@/lib/network/outboundProxy";
 import { verifyDashboardPassword } from "@/lib/auth/dashboardSession";
-import { hasValidCliToken } from "@/dashboardGuard";
+import { hasValidCliToken, hasValidDashboardToken } from "@/dashboardGuard";
 
 const PASSWORD_HEADER = "x-9r-password";
 
-// CLI requests skip password re-auth ONLY when the header carries the real, machine-derived token.
-// Checking the header's mere presence let any caller with a forged dashboard cookie export the whole DB.
-async function isCliRequest(request) {
-  return await hasValidCliToken(request);
-}
-
 export async function GET(request) {
   try {
-    if (!(await isCliRequest(request)) && !(await verifyDashboardPassword(request.headers.get(PASSWORD_HEADER)))) {
+    const cli = await hasValidCliToken(request);
+    if (!cli && !(await hasValidDashboardToken(request))) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (!cli && !(await verifyDashboardPassword(request.headers.get(PASSWORD_HEADER)))) {
       return NextResponse.json({ error: "Invalid password" }, { status: 401 });
     }
     const payload = await exportDb();
@@ -27,8 +25,12 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    const cli = await hasValidCliToken(request);
+    if (!cli && !(await hasValidDashboardToken(request))) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const { password, ...payload } = await request.json();
-    if (!(await isCliRequest(request)) && !(await verifyDashboardPassword(password))) {
+    if (!cli && !(await verifyDashboardPassword(password))) {
       return NextResponse.json({ error: "Invalid password" }, { status: 401 });
     }
     await importDb(payload);

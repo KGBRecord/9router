@@ -5,7 +5,10 @@ vi.mock("@/lib/localDb", () => ({ exportDb: vi.fn(async () => ({ secret: "db" })
 vi.mock("@/lib/network/outboundProxy", () => ({ applyOutboundProxyEnv: vi.fn() }));
 vi.mock("@/lib/auth/dashboardSession", () => ({ verifyDashboardPassword: vi.fn(async (p) => p === "right-password") }));
 const hasValidCliToken = vi.fn();
-vi.mock("@/dashboardGuard", () => ({ hasValidCliToken: (...a) => hasValidCliToken(...a) }));
+vi.mock("@/dashboardGuard", () => ({
+  hasValidCliToken: (...a) => hasValidCliToken(...a),
+  hasValidDashboardToken: async (request) => request.headers.get("cookie") === "session",
+}));
 
 const { GET } = await import("../../src/app/api/settings/database/route.js");
 const req = (headers = {}) => ({ headers: { get: (k) => headers[k.toLowerCase()] ?? null }, json: async () => ({}) });
@@ -25,9 +28,10 @@ describe("GET /api/settings/database CLI-token handling", () => {
     expect(res.status).toBe(200);
   });
 
-  it("falls back to the dashboard password when no valid CLI token", async () => {
+  it("needs a dashboard session and password when no valid CLI token", async () => {
     hasValidCliToken.mockResolvedValue(false);
-    expect((await GET(req({ "x-9r-password": "right-password" }))).status).toBe(200);
-    expect((await GET(req({ "x-9r-password": "wrong" }))).status).toBe(401);
+    expect((await GET(req({ "x-9r-password": "right-password" }))).status).toBe(401);
+    expect((await GET(req({ cookie: "session", "x-9r-password": "right-password" }))).status).toBe(200);
+    expect((await GET(req({ cookie: "session", "x-9r-password": "wrong" }))).status).toBe(401);
   });
 });
